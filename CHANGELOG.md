@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Localized the full extension name in Polish and French, keeping the short
+  Surfaced brand in the popup and settings import page.
+
 ## 1.4.1 — 2026-11-11
 
 - Renamed the extension to Surfaced – Infinite Scroll Reminder, keeping the short

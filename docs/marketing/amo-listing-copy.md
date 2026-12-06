@@ -18,7 +18,9 @@ These fields are edited in the AMO Developer Hub and do not need a new version.
 
 | Field | Value |
 |---|---|
-| Name | `Surfaced – Infinite Scroll Reminder` |
+| Name (English) | `Surfaced – Infinite Scroll Reminder` |
+| Name (Polish) | `Surfaced – Przypomnienia przy przewijaniu` |
+| Name (French) | `Surfaced – Rappels pour le défilement infini` |
 | Categories | `Alerts & Updates`, `Social & Communication` |
 | Tags | `social media` |
 | Homepage | `https://github.com/piotrkacala/Surfaced` |

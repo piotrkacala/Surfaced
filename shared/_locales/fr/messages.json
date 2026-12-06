@@ -1,5 +1,5 @@
 {
-  "extensionName": { "message": "Surfaced – Infinite Scroll Reminder" },
+  "extensionName": { "message": "Surfaced – Rappels pour le défilement infini" },
   "extensionShortName": { "message": "Surfaced" },
   "extensionDescription": { "message": "Un rappel discret quand vous faites défiler trop loin. Votre seuil pour le doomscrolling et les fils sans fin. Privé, sans blocage." },
   "actionTitle": { "message": "Paramètres de Surfaced" },

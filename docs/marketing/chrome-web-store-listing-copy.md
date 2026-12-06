@@ -26,7 +26,13 @@ The zip must contain `manifest.json` at the archive root.
 
 ### Name
 
-Surfaced – Infinite Scroll Reminder
+| Locale | Name |
+|---|---|
+| English | `Surfaced – Infinite Scroll Reminder` |
+| Polish | `Surfaced – Przypomnienia przy przewijaniu` |
+| French | `Surfaced – Rappels pour le défilement infini` |
+
+The Polish and French names are prepared for the next release. The uploaded 1.4.1 package uses the English name in every locale.
 
 ### Category
 

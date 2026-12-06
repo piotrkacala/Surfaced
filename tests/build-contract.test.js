@@ -10,6 +10,11 @@ const { test } = require("node:test");
 
 const repoRoot = path.resolve(__dirname, "..");
 const VERSION = "1.4.1";
+const EXTENSION_NAMES = Object.freeze({
+  en: "Surfaced – Infinite Scroll Reminder",
+  pl: "Surfaced – Przypomnienia przy przewijaniu",
+  fr: "Surfaced – Rappels pour le défilement infini",
+});
 const ARTIFACTS = Object.freeze({
   unified: `surfaced-${VERSION}.zip`,
   desktop: `surfaced-desktop-${VERSION}.zip`,
@@ -135,6 +140,9 @@ test("build contract, fail-fast gates, artifact preservation, and reproducible Z
           entries.includes(`_locales/${locale}/messages.json`),
           `${target} is missing the ${locale} locale`
         );
+        const messages = zipJson(archive, `_locales/${locale}/messages.json`);
+        assert.equal(messages.extensionName.message, EXTENSION_NAMES[locale]);
+        assert.equal(messages.extensionShortName.message, "Surfaced");
       }
 
       const manifest = zipJson(archive, "manifest.json");
@@ -143,8 +151,6 @@ test("build contract, fail-fast gates, artifact preservation, and reproducible Z
       assert.equal(manifest.name, "__MSG_extensionName__");
       assert.equal(manifest.short_name, "__MSG_extensionShortName__");
       assert.equal(manifest.action.default_popup, "popup/popup.html");
-      assert.equal(frenchMessages.extensionName.message, "Surfaced – Infinite Scroll Reminder");
-      assert.equal(frenchMessages.extensionShortName.message, "Surfaced");
       assert.match(frenchMessages.extensionDescription.message, /rappel/);
       assert.equal(frenchMessages.actionTitle.message, "Paramètres de Surfaced");
       assert.deepEqual(manifest.content_scripts[0].js, [
