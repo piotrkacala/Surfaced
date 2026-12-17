@@ -14,11 +14,27 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
   // The extension icon's three chevrons; one more lights up per depth zone.
   const DEPTH_CHEVRONS = Object.freeze(["3,2 8,6 13,2", "3,6 8,10 13,6", "3,10 8,14 13,10"]);
+  // Each zone's accent and icon tint. The deepest zone fills its tile with the
+  // accent and draws the chevrons in the surface color.
+  const DEPTH_COLORS = Object.freeze({
+    light: Object.freeze({
+      surface: "#ffffff",
+      1: Object.freeze({ accent: "#0b8aa3", tint: "rgba(11, 138, 163, 0.1)" }),
+      2: Object.freeze({ accent: "#2f63c4", tint: "rgba(47, 99, 196, 0.18)" }),
+      3: Object.freeze({ accent: "#3f3d9e" }),
+    }),
+    dark: Object.freeze({
+      surface: "#172530",
+      1: Object.freeze({ accent: "#5fcfe1", tint: "rgba(95, 207, 225, 0.14)" }),
+      2: Object.freeze({ accent: "#84a9ff", tint: "rgba(132, 169, 255, 0.24)" }),
+      3: Object.freeze({ accent: "#aaa7ff" }),
+    }),
+  });
 
   const BASE_STYLES = `
     .notification {
       /* Light surface by default; deeper zones shift the accent toward deeper water. */
-      --surface: #ffffff;
+      --surface: ${DEPTH_COLORS.light.surface};
       --ink: #13293a;
       --muted: #5e7382;
       --border: rgba(19, 41, 58, 0.12);
@@ -27,9 +43,10 @@
         0 1px 2px rgba(10, 32, 48, 0.06),
         0 8px 20px rgba(10, 32, 48, 0.1),
         0 20px 44px -12px rgba(10, 32, 48, 0.22);
-      --accent: #0b8aa3;
-      --accent-tint: rgba(11, 138, 163, 0.1);
+      --accent: ${DEPTH_COLORS.light[1].accent};
+      --accent-tint: ${DEPTH_COLORS.light[1].tint};
       --chevron: var(--accent);
+      --wave-height: 7px;
 
       box-sizing: border-box;
       display: flex;
@@ -50,21 +67,60 @@
     }
 
     .notification[data-depth="2"] {
-      --accent: #2f63c4;
-      --accent-tint: rgba(47, 99, 196, 0.18);
+      --accent: ${DEPTH_COLORS.light[2].accent};
+      --accent-tint: ${DEPTH_COLORS.light[2].tint};
+      --wave-height: 7.5px;
     }
 
     /* The deepest zone fills the icon tile instead of switching to alarm colors. */
     .notification[data-depth="3"] {
-      --accent: #3f3d9e;
+      --accent: ${DEPTH_COLORS.light[3].accent};
       --accent-tint: var(--accent);
       --chevron: var(--surface);
+      --wave-height: 8px;
     }
 
     @keyframes surfaced-reminder-rise {
       from {
         opacity: 0;
         transform: translateY(14px);
+      }
+    }
+
+    /* Clip only the waves, leaving the dismiss button's focus ring intact. */
+    .notification__water {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    .notification__water svg {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 200%;
+      height: var(--wave-height);
+      fill: var(--accent);
+      opacity: 0.2;
+    }
+
+    .notification__water svg + svg {
+      opacity: 0.3;
+    }
+
+    @keyframes surfaced-tide {
+      to { transform: translateX(-50%); }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .notification__water--animated svg {
+        animation: surfaced-tide 4.8s cubic-bezier(0.27, 0.12, 0.43, 1) 0.18s;
+      }
+
+      .notification__water--animated svg + svg {
+        animation-timing-function: cubic-bezier(0.36, 0.2, 0.52, 1);
       }
     }
 
@@ -189,6 +245,10 @@
       padding-bottom: 6px;
     }
 
+    .notification__water svg {
+      height: 5.5px;
+    }
+
     .notification__close {
       width: 44px;
       height: 44px;
@@ -199,7 +259,7 @@
   const THEME_STYLES = `
     @media (prefers-color-scheme: dark) {
       .notification {
-        --surface: #172530;
+        --surface: ${DEPTH_COLORS.dark.surface};
         --ink: #e6eff4;
         --muted: #9db0bc;
         --border: rgba(255, 255, 255, 0.1);
@@ -208,22 +268,26 @@
           0 1px 2px rgba(0, 0, 0, 0.24),
           0 8px 22px rgba(0, 0, 0, 0.3),
           0 18px 36px -16px rgba(0, 0, 0, 0.3);
-        --accent: #5fcfe1;
-        --accent-tint: rgba(95, 207, 225, 0.14);
+        --accent: ${DEPTH_COLORS.dark[1].accent};
+        --accent-tint: ${DEPTH_COLORS.dark[1].tint};
       }
 
       .notification[data-depth="2"] {
-        --accent: #84a9ff;
-        --accent-tint: rgba(132, 169, 255, 0.24);
+        --accent: ${DEPTH_COLORS.dark[2].accent};
+        --accent-tint: ${DEPTH_COLORS.dark[2].tint};
       }
 
       .notification[data-depth="3"] {
-        --accent: #aaa7ff;
+        --accent: ${DEPTH_COLORS.dark[3].accent};
         --accent-tint: var(--accent);
       }
     }
 
     @media (forced-colors: active) {
+      .notification__water {
+        display: none;
+      }
+
       .notification__icon {
         border: 1px solid CanvasText;
       }
@@ -271,9 +335,12 @@
     return svg;
   }
 
-  function createDepthIcon(depth) {
+  // The zone icon: one lit chevron per depth zone. The reminder uses the
+  // "notification" classes; the popup's reminder levels use "depth-mark" ones,
+  // styled by createDepthMarkStyles(), with a heavier stroke for a smaller tile.
+  function createDepthIcon(depth, { block = "notification", strokeWidth = "1.8" } = {}) {
     const iconWrap = document.createElement("div");
-    iconWrap.className = "notification__icon";
+    iconWrap.className = `${block}__icon`;
     iconWrap.setAttribute("aria-hidden", "true");
     const svg = createIconSvg(16);
 
@@ -281,10 +348,10 @@
       const chevron = document.createElementNS(SVG_NS, "polyline");
       chevron.setAttribute(
         "class",
-        index < depth ? "notification__chevron notification__chevron--lit" : "notification__chevron"
+        index < depth ? `${block}__chevron ${block}__chevron--lit` : `${block}__chevron`
       );
       chevron.setAttribute("points", points);
-      chevron.setAttribute("stroke-width", "1.8");
+      chevron.setAttribute("stroke-width", strokeWidth);
       chevron.setAttribute("stroke-linecap", "round");
       chevron.setAttribute("stroke-linejoin", "round");
       svg.appendChild(chevron);
@@ -292,6 +359,59 @@
 
     iconWrap.appendChild(svg);
     return iconWrap;
+  }
+
+  function depthMarkTokens(colors) {
+    return [1, 2, 3].map((depth) => `
+      .depth-mark__icon[data-depth="${depth}"] {
+        --depth-accent: ${colors[depth].accent};
+        --depth-tint: ${depth === 3 ? "var(--depth-accent)" : colors[depth].tint};
+        --depth-chevron: ${depth === 3 ? colors.surface : "var(--depth-accent)"};
+      }
+    `).join("");
+  }
+
+  // The reminder's zone icon at any size, in the same colors and both themes,
+  // without the reminder's entrance animation. The tile size comes from its user.
+  function createDepthMarkStyles() {
+    return `
+      .depth-mark__icon {
+        box-sizing: border-box;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--depth-tint);
+      }
+
+      .depth-mark__icon svg {
+        display: block;
+        width: 50%;
+        height: 50%;
+      }
+
+      .depth-mark__chevron {
+        stroke: var(--depth-chevron);
+        opacity: 0.28;
+      }
+
+      .depth-mark__chevron--lit {
+        opacity: 1;
+      }
+      ${depthMarkTokens(DEPTH_COLORS.light)}
+
+      @media (prefers-color-scheme: dark) {${depthMarkTokens(DEPTH_COLORS.dark)}}
+
+      @media (forced-colors: active) {
+        .depth-mark__icon {
+          border: 1px solid CanvasText;
+        }
+
+        .depth-mark__chevron {
+          stroke: CanvasText;
+        }
+      }
+    `;
   }
 
   function createCloseIcon() {
@@ -303,6 +423,32 @@
     cross.setAttribute("stroke-linecap", "round");
     svg.appendChild(cross);
     return svg;
+  }
+
+  function createWaveLayer(d) {
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("viewBox", "0 0 200 8");
+    svg.setAttribute("preserveAspectRatio", "none");
+    svg.setAttribute("focusable", "false");
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+    return svg;
+  }
+
+  function createWater(preview) {
+    const water = document.createElement("span");
+    water.className = "notification__water";
+    water.setAttribute("aria-hidden", "true");
+    if (!preview) water.classList.add("notification__water--animated");
+
+    // Each 100-unit half contains two crests, so the end matches the resting
+    // shape. The offset front layer needs one extra repeat to cover the edge.
+    water.append(
+      createWaveLayer("M0 3.6 " + "c 10 -4 15 -4 25 0 s 15 4 25 0 ".repeat(4) + "V8H0Z"),
+      createWaveLayer("M-10 5.1 " + "c 8 -3.2 17 -3.2 25 0 s 17 3.2 25 0 ".repeat(5) + "V8H0Z")
+    );
+    return water;
   }
 
   // A preview keeps the dismiss control visible but neither focusable nor
@@ -337,11 +483,13 @@
     close.className = "notification__close";
     close.appendChild(createCloseIcon());
 
-    card.append(createDepthIcon(depth), textBlock, close);
+    card.append(createDepthIcon(depth), textBlock, close, createWater(preview));
     return { card, message };
   }
 
   return Object.freeze({
+    createDepthIcon,
+    createDepthMarkStyles,
     createReminderCard,
     createReminderStyles,
   });

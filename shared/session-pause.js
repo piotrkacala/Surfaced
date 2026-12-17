@@ -34,6 +34,136 @@
     return Number.isSafeInteger(count) && count >= 0 ? count : 0;
   }
 
+  // Delays before each retry of a failed content-script read. Four attempts
+  // over about 1.4 seconds cover a background that is still starting.
+  const READ_RETRY_DELAYS_MS = Object.freeze([100, 300, 1000]);
+  // An attempt without an answer by then counts as failed. Answers normally
+  // take milliseconds, and a background that has to start first well under a
+  // second. With every attempt timing out, a series lasts at most
+  // 4 × 2 s + 1.4 s = 9.4 s.
+  const READ_ATTEMPT_TIMEOUT_MS = 2000;
+
+  // A session state from a read reply or a broadcast is usable only with a
+  // boolean pause flag. A missing or invalid resume count becomes null, so it
+  // is not compared with the count the page already knows.
+  function parseSessionState(value) {
+    if (typeof value?.paused !== "boolean") {
+      return null;
+    }
+
+    const count = value.resumeCount;
+    return {
+      paused: value.paused,
+      resumeCount: Number.isSafeInteger(count) && count >= 0 ? count : null,
+    };
+  }
+
+  // Reads the session state for a content script. A rejected request, an
+  // unsuccessful or malformed reply, no reply at all, and no answer within the
+  // attempt timeout are failures. Each failure is reported, then retried after
+  // the next delay until the delays run out. Every attempt has its own token:
+  // its timeout, start() and cancel() invalidate it, so a late reply, success
+  // or failure, can neither replace a newer answer nor schedule another retry.
+  // A browser message cannot be withdrawn; it is only ignored.
+  function createSessionStateReader({
+    request,
+    onState,
+    onFailure,
+    retryDelays = READ_RETRY_DELAYS_MS,
+    attemptTimeout = READ_ATTEMPT_TIMEOUT_MS,
+    setTimer = (callback, delay) => setTimeout(callback, delay),
+    clearTimer = (timer) => clearTimeout(timer),
+    reportError = (error) => console.error("Surfaced could not apply the session pause state", error),
+  } = {}) {
+    if (typeof request !== "function" || typeof onState !== "function" || typeof onFailure !== "function") {
+      throw new TypeError("request, onState and onFailure functions are required");
+    }
+
+    let token = 0;
+    // The current attempt's timeout, or the delay before the next attempt.
+    let timer = null;
+    let pending = false;
+
+    function clearPendingTimer() {
+      if (timer !== null) {
+        clearTimer(timer);
+        timer = null;
+      }
+    }
+
+    function cancel() {
+      token += 1;
+      clearPendingTimer();
+      pending = false;
+    }
+
+    function attempt(reason, index) {
+      token += 1;
+      const current = token;
+      clearPendingTimer();
+
+      function fail(error) {
+        if (current !== token) {
+          return;
+        }
+        token += 1;
+        clearPendingTimer();
+        const delay = retryDelays[index];
+        const final = delay === undefined;
+        if (final) {
+          pending = false;
+        } else {
+          timer = setTimer(() => {
+            timer = null;
+            attempt(reason, index + 1);
+          }, delay);
+        }
+        onFailure(error, { attempt: index + 1, final, reason });
+      }
+
+      timer = setTimer(() => {
+        timer = null;
+        fail(createSessionError("SESSION_STATE_TIMEOUT"));
+      }, attemptTimeout);
+
+      Promise.resolve()
+        .then(request)
+        .then((response) => {
+          const state = response?.ok === true ? parseSessionState(response) : null;
+          if (!state) {
+            throw createSessionError(
+              response?.ok === true ? "SESSION_STATE_MALFORMED" : response?.error || "SESSION_STATE_UNAVAILABLE"
+            );
+          }
+          return state;
+        })
+        .then((state) => {
+          if (current !== token) {
+            return;
+          }
+          token += 1;
+          clearPendingTimer();
+          pending = false;
+          onState(state, reason);
+        }, fail)
+        .catch(reportError);
+    }
+
+    function start(reason) {
+      cancel();
+      pending = true;
+      attempt(reason, 0);
+    }
+
+    return Object.freeze({
+      cancel,
+      start,
+      get pending() {
+        return pending;
+      },
+    });
+  }
+
   function createSessionPauseController({
     storageArea,
     tabsApi,
@@ -191,8 +321,12 @@
     SESSION_KEY,
     RESUME_COUNT_KEY,
     MESSAGE_TYPES,
+    READ_ATTEMPT_TIMEOUT_MS,
+    READ_RETRY_DELAYS_MS,
     createSessionPauseController,
+    createSessionStateReader,
     normalizeStoredResumeCount,
     normalizeStoredState,
+    parseSessionState,
   });
 });

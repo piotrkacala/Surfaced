@@ -26,6 +26,10 @@ Read these first before making significant changes:
 - `docs/adr-004-chrome-desktop-target.md` — why Chrome desktop is a separate package and how API compatibility is handled
 - `docs/adr-005-scroll-delta-policy.md` — how large scroll jumps, resets, and virtual-list rebases are classified
 - `docs/adr-006-awareness-only-reminders.md` — why in-page reminders dismiss but do not expose settings actions
+- `docs/adr-007-threshold-drafts.md` — why typed thresholds are committed rather than saved per keystroke, and how a closing popup keeps them
+- `docs/adr-008-unverified-session-state.md` — why a page keeps reminders quiet until the session pause state is verified, and how failed reads are retried
+- `docs/adr-009-threshold-fields.md` — why threshold fields are localized text fields, how they read decimals, and how they fit long values
+- `docs/adr-010-import-comparison.md` — how the import preview compares a backup with the stored settings, and why a confirmation names the settings it was compared with
 - `docs/release-checklist.md` — automated and manual gates for a release candidate
 - `build.sh` — packaging contract for desktop, Android, Chrome, and unified builds
 
@@ -79,15 +83,16 @@ Browser smoke tests use Playwright from the configured global module path. A phy
 
 ## Architecture Notes
 
-- `shared/content.js` owns scroll-depth tracking, zone transitions, SPA reset behavior, and notification rendering.
-- `shared/background.js` only updates the browser action badge from `SCROLL_DEPTH` messages sent by the content script.
+- `shared/content.js` owns scroll-depth tracking, zone transitions, SPA reset behavior, and notification rendering. It tracks only while a background reply or broadcast has verified an active session and the newest settings have been read, including after a back/forward cache restore or a settings change while not tracking; failed or unanswered reads get a few bounded retries, never polling (ADR-008).
+- `shared/background.js` owns serialized settings writes, popup threshold drafts, session pause, and badge updates from `SCROLL_DEPTH` messages sent by the content script.
+- Popup threshold fields edit local drafts; only an edited field commits, and only a commit writes settings. A `runtime.Port` mirrors an uncommitted value so the background commits it if the popup closes. Threshold edits name the import generation kept in `storage.session`, so a completed import supersedes earlier edits (ADR-007). Tabs must keep reading only stored settings. Threshold fields are text fields with spin-button semantics that show and read numbers in the popup's language and size themselves to the value (ADR-009); do not turn them back into native number fields.
 - `shared/extension-api.js` provides a small `browser.*` compatibility layer over `chrome.*` for Chromium-family builds.
 - Popup changes are split by platform: `desktop/popup/*` and `android/popup/*`. The unified popup entry point is `shared/popup/popup.html` plus `shared/popup/dispatcher.js`.
 - Chrome desktop reuses `desktop/popup/*`; `build.sh chrome` overlays the desktop popup into the Chrome package.
 - The dispatcher selects `android/popup.html` or `desktop/popup.html` with `browser.runtime.getPlatformInfo()` and `location.replace()`. If popup routing changes, verify unified packaging as well.
 - Popup CSS files are only shell/fallback styling. The actual popup UI is mounted and styled inside Shadow DOM from `popup.js`.
-- Settings export remains in the popup. Settings import is owned by `shared/settings-import/`: desktop and Chrome open it in a new tab, while Android navigates the current extension tab.
-- Notification host positioning and page placement are owned by `shared/content.js` inside the injected host and closed shadow root. The reminder card itself (styles, light/dark themes, depth icon, dismiss control) lives in `shared/reminder-view.js`, which the popup preview also uses. The preview shares the card's look, not its line wrapping: popup width and the desktop preview's opt-out from viewport-width rules still change the layout, so check reminder changes visually in both places.
+- Settings export remains in the popup. Settings import is owned by `shared/settings-import/`: desktop and Chrome open it in a new tab, while Android navigates the current extension tab. The import preview compares the backup with settings read through the background, never with defaults, and its confirmation sends that snapshot as `expected`, so the background refuses an import whose comparison is out of date (ADR-010).
+- Notification host positioning and page placement are owned by `shared/content.js` inside the injected host and closed shadow root. The reminder card itself (styles, light/dark themes, depth icon, dismiss control) lives in `shared/reminder-view.js`, which the popup preview also uses; the popup's three reminder levels reuse its depth icon and zone colors through `createDepthIcon` and `createDepthMarkStyles`. The preview shares the card's look, not its line wrapping: popup width and the desktop preview's opt-out from viewport-width rules still change the layout, so check reminder changes visually in both places.
 - Current persisted settings keys are `scrollNotifierThreshold`, `scrollNotifierText`, `scrollNotifierEnabled`, `scrollNotifierDisabledDomains`, and `scrollNotifierSiteOverrides`.
 - Locales live in `shared/_locales/{en,pl,fr}/messages.json`. Keep English, Polish, and French in sync when changing copy or adding UI strings.
 

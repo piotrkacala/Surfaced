@@ -12,6 +12,7 @@ const {
   createSettingsStore,
   formatThresholdForDisplay,
   getManagedSiteEntries,
+  getManagedSiteEntry,
   normalizeSettings,
   serializeSettings,
 } = require("../shared/settings.js");
@@ -112,6 +113,7 @@ test("storage.get failure has no editable default state and succeeds only after 
     phase: "read",
     error: "STORAGE_READ_FAILED",
     schemaVersion: 1,
+    generation: 0,
   });
   assert.equal(store.getState(), null);
   assert.equal(store.status, "read-error");
@@ -226,6 +228,26 @@ test("site manager entries are the stable union of disabled domains and override
   ]);
 });
 
+test("one site's manager entry matches its entry in the full list", () => {
+  const settings = normalizeSettings({
+    ...defaults(),
+    [KEYS.threshold]: 9,
+    [KEYS.disabledDomains]: ["disabled-only.example", "both.example"],
+    [KEYS.siteOverrides]: {
+      "override-only.example": 12,
+      "both.example": 5.5,
+      "tiny.example": 0.004,
+    },
+  }, { defaultText: DEFAULT_TEXT });
+
+  const entries = getManagedSiteEntries(settings, { defaultText: DEFAULT_TEXT });
+  assert.equal(entries.length, 4);
+  entries.forEach((entry) => {
+    assert.deepEqual(getManagedSiteEntry(settings, entry.hostname), entry);
+  });
+  assert.equal(getManagedSiteEntry(settings, "unsaved.example"), null);
+});
+
 test("site intents independently update enabled state, overrides, and complete configuration", () => {
   const initial = {
     ...defaults(),
@@ -327,11 +349,37 @@ test("authoritative write retry cannot restore state superseded by a newer impor
     [KEYS.disabledDomains]: ["imported.example"],
   };
   assert.equal((await handle({ type: MESSAGE_TYPES.replace, settings: imported })).ok, true);
+  const writes = storage.setCalls.length;
 
+  // The import replaced the unsaved text, so nothing is left to retry and a
+  // retry reports that instead of rewriting the import as if it saved the text.
   const retried = await handle({ type: MESSAGE_TYPES.retry, phase: "write" });
-  assert.equal(retried.ok, true);
+  assert.deepEqual([retried.ok, retried.error], [false, "SETTINGS_WRITE_NOT_PENDING"]);
   assert.deepEqual(retried.settings, imported);
+  assert.equal(storage.setCalls.length, writes);
   assert.deepEqual(storage.data, imported);
+});
+
+test("a write retry with nothing pending writes nothing, also after a background restart", async () => {
+  const storage = createFakeStorage(defaults(), { setFailures: 1 });
+  const first = makeHandler(storage);
+  await first.handle({ type: MESSAGE_TYPES.get });
+  const failed = await first.handle({ type: MESSAGE_TYPES.update, patch: { [KEYS.threshold]: 12 } });
+  assert.equal(failed.error, "STORAGE_WRITE_FAILED");
+
+  // The background restarts and loses the unsaved 12. Another page reads the
+  // stored settings before the popup's retry arrives.
+  const restarted = makeHandler(storage);
+  assert.equal((await restarted.handle({ type: MESSAGE_TYPES.get })).ok, true);
+  const retried = await restarted.handle({ type: MESSAGE_TYPES.retry, phase: "write" });
+  assert.deepEqual([retried.ok, retried.error], [false, "SETTINGS_WRITE_NOT_PENDING"]);
+  assert.equal(retried.settings[KEYS.threshold], 7);
+  assert.equal(storage.setCalls.length, 1, "only the original failed write was attempted");
+
+  const fresh = makeHandler(storage);
+  const unloaded = await fresh.handle({ type: MESSAGE_TYPES.retry, phase: "write" });
+  assert.deepEqual([unloaded.ok, unloaded.error], [false, "SETTINGS_WRITE_NOT_PENDING"]);
+  assert.equal(storage.setCalls.length, 1);
 });
 
 test("write retry is rejected while an import is pending and cannot persist a rolled-back snapshot", async () => {

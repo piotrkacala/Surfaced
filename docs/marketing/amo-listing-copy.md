@@ -1,9 +1,9 @@
 # AMO Listing Copy
 
 **Status:** Draft for manual update in AMO  
-**Last updated:** 2026-11-11
+**Last updated:** 2026-12-16
 
-This file contains ready-to-paste listing copy for Firefox Add-ons (AMO).
+Prepared for Surfaced 1.5.0. AMO summaries can be edited independently of the package. The [repository gallery](final-assets.md) has S1–S5 in English, Polish and French. Use one language throughout each gallery. S5 shows the Firefox for Android popup. Publication is a separate step.
 
 Notes:
 
@@ -31,15 +31,11 @@ These fields are edited in the AMO Developer Hub and do not need a new version.
 
 ### Summary
 
-A gentle reminder when doomscrolling or infinite scroll pulls you too deep. Choose your own scroll depth. No blocking, no timers, no data collection. For Firefox on desktop and Android.
+Choose how many screens to scroll before a gentle reminder. You can always keep scrolling. Surfaced runs locally in Firefox on desktop and Android, with no account, analytics or external services.
 
 ### Description
 
-**Come up for air.**
-
-You open a page for a quick look. A few minutes later, you’re 20 screens deep.
-
-Surfaced helps you notice when you’re getting lost in infinite scroll or doomscrolling. It measures how far down you scroll and shows a gentle reminder at a depth you choose, giving you a moment to pause and decide whether to keep going.
+By default, Surfaced shows a gentle reminder at the bottom of the page after you scroll 7 screens. You can change that number and keep scrolling when the reminder appears.
 
 **Where it helps**
 
@@ -51,7 +47,7 @@ Surfaced helps you notice when you’re getting lost in infinite scroll or dooms
 **Make it your own**
 
 - Choose how many screens to scroll before the first reminder
-- Get follow-up reminders at twice and three times that depth
+- Get follow-up reminders at 2× and 3× your chosen depth (14 and 21 screens by default)
 - Write your own first reminder and preview how it will look
 - Dismiss a reminder and still get the next one if you scroll deeper
 - Turn Surfaced off on selected sites or set a different reminder depth for each
@@ -59,15 +55,15 @@ Surfaced helps you notice when you’re getting lost in infinite scroll or dooms
 - Pause reminders and toolbar badges across all tabs until the browser restarts
 - Back up your settings to a local file and restore them when needed
 
-Surfaced shows your current depth on its toolbar icon once you pass your chosen threshold. It follows your browser’s light or dark appearance preference and alerts you to page-access problems separately from issues with saved settings.
+Once you reach your threshold, the toolbar badge shows how many full screens you’ve scrolled. It stays empty below one full screen. Surfaced follows your browser’s light or dark appearance preference and alerts you to page-access problems separately from issues with saved settings.
 
 Works in Firefox on desktop and Android.
 
 **A moment to notice**
 
-Endless feeds make it easy to lose track of how far you’ve scrolled. Surfaced gives you a quiet cue to notice that moment and choose what comes next. It leaves you free to browse, without blocking pages, setting timers, or making you feel guilty.
+With infinite scroll, one story can lead straight into the next. If you find yourself doomscrolling through the news, a reminder marks the depth you chose and leaves the next step up to you.
 
-Depth is measured in screens: one screen is the height of the visible page area. Scrolling down adds to your depth; scrolling up reduces it. This helps Surfaced keep track as a feed loads more content.
+One screen is the height of the visible page area. Scrolling down adds to your depth and scrolling up reduces it. This helps Surfaced keep track as a feed loads more content.
 
 **Private by design**
 
@@ -79,15 +75,11 @@ Available in English, Polish, and French.
 
 ### Summary
 
-Dyskretne przypomnienie, gdy doomscrolling lub nieskończone przewijanie wciąga Cię zbyt głęboko. Ustaw własny próg przewijania. Bez blokad, limitów czasu i zbierania danych. Dla Firefoksa na komputerze i Androidzie.
+Ustaw, po ilu ekranach chcesz dostać dyskretne przypomnienie. Możesz przewijać dalej. Surfaced działa lokalnie w Firefoksie na komputerze i Androidzie. Nie wymaga konta ani zewnętrznych usług i nie zbiera danych analitycznych.
 
 ### Description
 
-**Złap oddech.**
-
-Zaglądasz na stronę tylko na chwilę. Kilka minut później jesteś 20 ekranów niżej.
-
-Surfaced pomaga zauważyć, kiedy wciąga Cię nieskończone przewijanie. Mierzy, jak daleko przewijasz stronę, i pokazuje dyskretne przypomnienie po wybranej przez Ciebie liczbie ekranów. To chwila, by się zatrzymać i zdecydować, czy chcesz przeglądać dalej.
+Surfaced wyświetla dyskretne przypomnienie u dołu strony, domyślnie po przewinięciu 7 ekranów. Możesz ustawić inną liczbę ekranów i przewijać dalej, nawet gdy przypomnienie jest widoczne.
 
 **Gdzie się przydaje**
 
@@ -99,7 +91,7 @@ Surfaced pomaga zauważyć, kiedy wciąga Cię nieskończone przewijanie. Mierzy
 **Dopasuj Surfaced do siebie**
 
 - Wybierz, po ilu ekranach pojawi się pierwsze przypomnienie
-- Otrzymuj kolejne przypomnienia przy dwu- i trzykrotności wybranego progu
+- Kolejne przypomnienia pojawią się przy dwukrotności i trzykrotności wybranego progu (domyślnie po 14 i 21 ekranach)
 - Napisz własną treść pierwszego przypomnienia i sprawdź, jak będzie wyglądać
 - Zamknij przypomnienie — kolejne nadal się pojawi, jeśli przewiniesz dalej
 - Wyłącz Surfaced na wybranych stronach lub ustaw dla każdej z nich osobny próg
@@ -107,15 +99,15 @@ Surfaced pomaga zauważyć, kiedy wciąga Cię nieskończone przewijanie. Mierzy
 - Wstrzymaj przypomnienia i wskaźniki na ikonie dodatku we wszystkich kartach do ponownego uruchomienia przeglądarki
 - Zapisz kopię ustawień w pliku na swoim urządzeniu i przywróć ją, gdy będzie potrzebna
 
-Po przekroczeniu ustawionego progu Surfaced pokazuje liczbę przewiniętych ekranów na ikonie dodatku. Dostosowuje wygląd do preferencji jasnego lub ciemnego motywu w przeglądarce. Osobno informuje o problemach z dostępem do stron i z zapisanymi ustawieniami.
+Po osiągnięciu progu na ikonie dodatku widać liczbę pełnych ekranów. Licznik pojawia się najwcześniej po przewinięciu jednego ekranu. Surfaced dostosowuje wygląd do preferencji jasnego lub ciemnego motywu w przeglądarce. Osobno informuje o problemach z dostępem do stron i z zapisanymi ustawieniami.
 
 Działa w Firefoksie na komputerze i Androidzie.
 
 **Chwila na refleksję**
 
-Gdy kolejne treści nie mają końca, łatwo przeoczyć, ile ekranów jest już za Tobą. Surfaced dyskretnie o tym przypomina i zostawia Ci decyzję, co dalej. Możesz swobodnie przeglądać strony — bez blokad, narzuconych limitów czasu i wzbudzania poczucia winy.
+Przy nieskończonym przewijaniu jedna wiadomość szybko ustępuje miejsca kolejnej. Gdy przeglądanie aktualności zamienia się w doomscrolling, przypomnienie daje Ci punkt odniesienia. Ty decydujesz, co dalej.
 
-Głębokość przewijania jest mierzona w ekranach: jeden ekran to wysokość widocznego obszaru strony. Przewijanie w dół zwiększa wynik, a w górę go zmniejsza. Dzięki temu Surfaced może mierzyć głębokość także wtedy, gdy strona wczytuje kolejne treści.
+Jeden ekran to wysokość widocznego obszaru strony. Przewijanie w dół zwiększa wynik, a w górę go zmniejsza. Dzięki temu Surfaced może mierzyć głębokość także wtedy, gdy strona wczytuje kolejne treści.
 
 **Z myślą o prywatności**
 
@@ -127,15 +119,11 @@ Dostępny po polsku, angielsku i francusku.
 
 ### Summary
 
-Un rappel discret quand le doomscrolling ou le défilement infini vous entraîne trop loin. Choisissez votre propre seuil de défilement. Sans blocage, sans minuteur, sans collecte de données. Pour Firefox sur ordinateur et Android.
+Choisissez le nombre d’écrans avant un rappel discret. Vous pouvez continuer à faire défiler la page. Surfaced fonctionne en local dans Firefox sur ordinateur et Android, sans compte, sans suivi et sans service externe.
 
 ### Description
 
-**Remontez prendre l’air.**
-
-Vous ouvrez une page pour y jeter un coup d’œil. Quelques minutes plus tard, vous voilà 20 écrans plus bas.
-
-Surfaced vous aide à remarquer quand vous vous laissez emporter par le défilement infini. L’extension mesure la distance parcourue et affiche un rappel discret au bout du nombre d’écrans que vous avez choisi. Un instant pour faire une pause et décider si vous souhaitez continuer.
+Par défaut, Surfaced affiche un rappel discret en bas de la page après 7 écrans de défilement. Vous pouvez choisir un autre nombre d’écrans et continuer à faire défiler la page même quand le rappel est visible.
 
 **Quand Surfaced est utile**
 
@@ -147,23 +135,23 @@ Surfaced vous aide à remarquer quand vous vous laissez emporter par le défilem
 **Adaptez Surfaced à vos habitudes**
 
 - Choisissez le nombre d’écrans à parcourir avant le premier rappel
-- Recevez les rappels suivants à deux puis trois fois cette profondeur
+- Les rappels suivants apparaissent au double et au triple du seuil choisi (14 et 21 écrans par défaut)
 - Personnalisez le texte du premier rappel et prévisualisez son apparence
-- Fermez un rappel : le suivant pourra toujours apparaître si vous continuez à descendre
+- Vous pouvez fermer un rappel et recevoir le suivant si vous continuez à descendre
 - Désactivez Surfaced sur certains sites ou définissez un seuil différent pour chacun
 - Gérez tous vos paramètres par site au même endroit
 - Mettez les rappels et les indicateurs sur l’icône en pause dans tous les onglets jusqu’au redémarrage du navigateur
 - Sauvegardez vos paramètres dans un fichier sur votre appareil et restaurez-les au besoin
 
-Une fois le seuil choisi dépassé, Surfaced affiche votre profondeur de défilement sur son icône dans la barre d’outils. L’extension suit votre préférence d’affichage clair ou sombre dans le navigateur. Elle signale séparément les problèmes d’accès aux pages et ceux liés aux paramètres enregistrés.
+Une fois le seuil atteint, l’icône de Surfaced indique le nombre d’écrans entiers parcourus, à partir du premier. L’extension suit votre préférence d’affichage clair ou sombre dans le navigateur. Elle signale séparément les problèmes d’accès aux pages et ceux liés aux paramètres enregistrés.
 
 Fonctionne dans Firefox sur ordinateur et Android.
 
 **Un instant pour prendre du recul**
 
-Quand le contenu défile sans fin, il est facile de perdre de vue le chemin parcouru. Surfaced vous donne un repère discret et vous laisse décider de la suite. Vous restez libre de naviguer, sans blocage des pages, sans limite de temps imposée et sans culpabilisation.
+Avec le défilement infini, les nouvelles se succèdent sans interruption. Quand la lecture de l’actualité tourne au doomscrolling, le rappel vous donne un repère. À vous de décider de la suite.
 
-La profondeur se mesure en écrans : un écran correspond à la hauteur de la partie visible de la page. Descendre augmente la profondeur, remonter la réduit. Surfaced peut ainsi suivre votre progression même lorsque le fil charge de nouveaux contenus.
+Un écran correspond à la hauteur de la partie visible de la page. Descendre augmente la profondeur, remonter la réduit. Surfaced peut ainsi suivre votre progression même lorsque le fil charge de nouveaux contenus.
 
 **Le respect de votre vie privée**
 

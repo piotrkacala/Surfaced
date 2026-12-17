@@ -3,7 +3,7 @@ import http from "node:http";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { capturePageOptions, MOTION_SCENES, PRIMARY_STATIC_SCENE_IDS, STATIC_SCENES } from "./scene-definitions.mjs";
+import { capturePageOptions, getStaticScene, MOTION_SCENES, PRIMARY_STATIC_SCENE_IDS, STATIC_SCENES } from "./scene-definitions.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -14,8 +14,8 @@ function printUsage() {
   console.log(`Usage:
   node tools/capture/capture-assets.mjs list
   node tools/capture/capture-assets.mjs shots [scene...]
-  node tools/capture/capture-assets.mjs shot <scene>
-  node tools/capture/capture-assets.mjs shots-primary
+  node tools/capture/capture-assets.mjs shot <scene> [locale]
+  node tools/capture/capture-assets.mjs shots-primary [locale]
   node tools/capture/capture-assets.mjs frames <motion-scene> [frame-count]
 
 Static scenes:
@@ -123,16 +123,19 @@ async function ensureOutputDir(targetDir) {
   await fs.mkdir(targetDir, { recursive: true });
 }
 
-async function capturePage(browserType, url, destinationPath, definition) {
+async function withScene(browserType, origin, definition, capture) {
   const browser = await browserType.launch({ headless: true });
-  const page = await browser.newPage(capturePageOptions(definition));
-  await page.goto(url, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
-  await page.screenshot({ path: destinationPath });
-  await browser.close();
+  try {
+    const page = await browser.newPage(capturePageOptions(definition));
+    await page.goto(buildSceneUrl(origin, definition), { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === "1");
+    await capture(page);
+  } finally {
+    await browser.close();
+  }
 }
 
-async function captureStaticScenes(sceneNames) {
+async function captureStaticScenes(sceneNames, locale) {
   const playwright = await loadPlaywright();
   if (!playwright) {
     return;
@@ -142,23 +145,13 @@ async function captureStaticScenes(sceneNames) {
   const browserType = playwright.firefox;
 
   try {
-    await ensureOutputDir(outputRoot);
     for (const sceneName of sceneNames) {
-      const definition = STATIC_SCENES[sceneName];
-      if (!definition) {
-        throw new Error(`Unknown static scene: ${sceneName}`);
-      }
+      const definition = getStaticScene(sceneName, locale);
 
-      if (definition.requires) {
-        await fs.access(path.join(outputRoot, definition.requires)).catch(() => {
-          throw new Error(`Scene ${sceneName} needs ${definition.requires}; capture that scene first.`);
-        });
-      }
-
-      const url = buildSceneUrl(server.origin, definition);
       const destination = path.join(outputRoot, definition.output || `${sceneName}.png`);
+      await ensureOutputDir(path.dirname(destination));
       console.log(`Capturing ${sceneName} -> ${destination}`);
-      await capturePage(browserType, url, destination, definition);
+      await withScene(browserType, server.origin, definition, page => page.screenshot({ path: destination }));
     }
   } finally {
     await server.close();
@@ -169,6 +162,10 @@ async function captureMotionFrames(sceneName, frameCountOverride) {
   const motionScene = MOTION_SCENES[sceneName];
   if (!motionScene) {
     throw new Error(`Unknown motion scene: ${sceneName}`);
+  }
+  // A shorter take would leave old frames in the eight-second encoder input.
+  if (motionScene.play && frameCountOverride !== undefined && frameCountOverride !== motionScene.frames) {
+    throw new Error(`${sceneName} requires exactly ${motionScene.frames} frames.`);
   }
 
   const playwright = await loadPlaywright();
@@ -184,13 +181,23 @@ async function captureMotionFrames(sceneName, frameCountOverride) {
   try {
     await ensureOutputDir(frameDir);
 
+    const framePath = index => path.join(frameDir, `frame-${String(index).padStart(3, "0")}.png`);
+    if (motionScene.play) {
+      await withScene(browserType, server.origin, motionScene, page =>
+        motionScene.play(page, frameCount, async (index, depth) => {
+          console.log(sceneName, index, depth);
+          await page.screenshot({ path: framePath(index) });
+        })
+      );
+      return;
+    }
+
     for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
       const progress = frameCount === 1 ? 1 : frameIndex / (frameCount - 1);
       const definition = motionScene.build(progress);
-      const url = buildSceneUrl(server.origin, definition);
-      const destination = path.join(frameDir, `frame-${String(frameIndex).padStart(3, "0")}.png`);
+      const destination = framePath(frameIndex);
       console.log(`Capturing ${sceneName} frame ${frameIndex + 1}/${frameCount}`);
-      await capturePage(browserType, url, destination, definition);
+      await withScene(browserType, server.origin, definition, page => page.screenshot({ path: destination }));
     }
   } finally {
     await server.close();
@@ -208,13 +215,13 @@ async function main() {
       await captureStaticScenes(args.length ? args : Object.keys(STATIC_SCENES));
       break;
     case "shots-primary":
-      await captureStaticScenes(PRIMARY_STATIC_SCENE_IDS);
+      await captureStaticScenes(PRIMARY_STATIC_SCENE_IDS, args[0]);
       break;
     case "shot":
       if (!args[0]) {
         throw new Error("Missing scene name for shot command.");
       }
-      await captureStaticScenes([args[0]]);
+      await captureStaticScenes([args[0]], args[1]);
       break;
     case "frames":
       if (!args[0]) {

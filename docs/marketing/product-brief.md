@@ -1,15 +1,15 @@
 # Surfaced Product Brief
 
 **Status:** Working brief  
-**Last updated:** 2026-07-15
+**Last updated:** 2026-12-16
 
 ## One-line summary
 
-Surfaced is a Firefox-first browser extension, also available for Chrome desktop, that helps people notice when they have gone too deep into endless scrolling by showing a gentle reminder after a user-defined scroll depth.
+Choose how many screens to scroll before a gentle reminder. You can always keep scrolling.
 
 ## Product in one paragraph
 
-Surfaced is for Firefox users first, with Chrome desktop support for people who want the same calm scroll-depth reminders outside Firefox. It quietly tracks cumulative scroll depth on long pages and feed-like interfaces, then surfaces a calm reminder once the browsing session has gone deeper than intended. It works on Firefox desktop, Firefox for Android, and Chrome desktop, stores everything locally, and keeps the intervention intentionally light.
+Surfaced measures how far you scroll in screens. By default, a small reminder appears at the bottom of the page after 7 screens. You can dismiss it or keep scrolling. If you continue down the page, the next reminders appear at 14 and 21 screens. You can change the first threshold globally or for individual sites. Everything runs locally in Firefox on desktop and Android or Chrome on desktop, without an account, analytics or external services.
 
 ## Problem
 
@@ -41,7 +41,7 @@ Surfaced gives people back a sense of depth and stopping cues inside endless scr
 - When the user crosses the chosen depth, a subtle bottom notification appears.
 - Additional reminders appear at 2× and 3× the chosen threshold.
 - Closing a reminder with `×` dismisses only the current level; a deeper level can still appear.
-- The browser action badge reflects current depth once the user is past threshold.
+- Once the user reaches the threshold, the browser action badge shows how many full screens deep they are, rounded down. It stays empty below one full screen, so with a threshold of 0.5 the first reminder appears after half a screen and the badge shows 1 after one full screen.
 - The user can customize the first reminder and configure per-site behavior.
 - The user can manage all saved site rules, pause every tab until the browser restarts, and import or export persistent settings with a local JSON file.
 - Page-access diagnostics are separate from persistent storage health, so a missing permission is not presented as lost settings.
@@ -56,13 +56,7 @@ Surfaced gives people back a sense of depth and stopping cues inside endless scr
 
 ## Messaging priorities
 
-Lead with these ideas:
-
-- gentle reminder
-- endless scroll awareness
-- private and local-only
-- works on Firefox desktop, Firefox for Android, and Chrome desktop
-- regain orientation, not control through force
+Start with a concrete example. In the approved Variant C opening image, the highlighted “7 screens” explains when the reminder appears. The two lines below explain that the user chooses the number and can always keep scrolling. Show the real reminder on a softened feed in the reader’s language. Keep privacy and the installation choices easy to find.
 
 ## Messaging guardrails
 
@@ -81,8 +75,9 @@ Calm, observant, slightly poetic, and non-judgmental. Surfaced should feel like 
 
 ## Canonical positioning lines
 
-- A gentle reminder when you scroll too far.
-- A depth marker for endless feeds.
+- A reminder after 7 screens.
+- You choose the number of screens.
+- You can always keep scrolling.
 - Come up for air.
 
 ## What future assets should show

@@ -1,9 +1,34 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-16
 
-- Localized the full extension name in Polish and French, keeping the short
-  Surfaced brand in the popup and settings import page.
+- Reminders end with a small wave in the color of their depth. It moves twice
+  and settles, and stays still if you prefer reduced motion.
+- The popup shows when your three reminders come, such as at 7, 14 and 21
+  screens, and whether the current site follows the default, has its own
+  threshold or has reminders off. Turning Surfaced off no longer fades the
+  settings.
+- A typed threshold applies only when you press Enter, leave the field, use −
+  or +, or close the popup, so open tabs never react to a half-typed number.
+  Escape cancels it. Threshold fields write decimals the way your language
+  does, accept a point or a comma, and show long values in full.
+- The import page names the backup and its date and shows what would change,
+  site by site, before you confirm. If your settings change after you choose
+  the file, nothing is replaced and the page asks you to review the new
+  comparison. A saving import can no longer be cancelled halfway, and an
+  unanswered one is no longer reported as a damaged backup.
+- Settings close to the 256 KiB backup limit export as compact JSON instead of
+  failing, and the import page warns about a backup Surfaced could not export
+  again.
+- Fixed reminders and badges coming back while Surfaced was paused, a dismissed
+  reminder returning after an unrelated settings change, and scroll depth
+  changing after a window resize.
+- Fixed long site addresses and thresholds running past the popup's edge,
+  switches disappearing in high contrast themes, buttons moving while held,
+  and a slow popup with many saved sites.
+- The reminder text preview shows when a message needs more than three lines.
+  Polish and French use the full localized extension name, and two Polish
+  texts read more naturally.
 
 ## 1.4.1 — 2026-11-11
 

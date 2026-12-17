@@ -59,6 +59,10 @@ export function getCaptureState() {
   return {
     stageEyebrow: asString(params.get("eyebrow"), "Surfaced"),
     stageTitle: asString(params.get("title"), ""),
+    stageAccent: asString(params.get("accent")),
+    feedMeta: asString(params.get("feedMeta")),
+    feedTitle: asString(params.get("feedTitle")),
+    feedCopy: asString(params.get("feedCopy")),
     stageSubtitle: asString(params.get("subtitle"), ""),
     platform: asString(params.get("platform"), "desktop"),
     scene: asString(params.get("scene"), ""),
@@ -92,6 +96,11 @@ export function getCaptureState() {
     tabCloseFailures: params.has("tabCloseFailures")
       ? Math.max(0, Number(params.get("tabCloseFailures")) || 0)
       : 0,
+    // Failed reads of the import generation in storage.session, separate
+    // from the session pause state.
+    generationGetFailures: params.has("generationGetFailures")
+      ? Math.max(0, Number(params.get("generationGetFailures")) || 0)
+      : 0,
     sessionPaused: asBoolean(params.get("sessionPaused"), false),
     sessionGetFailures: params.has("sessionGetFailures")
       ? Math.max(0, Number(params.get("sessionGetFailures")) || 0)
@@ -99,6 +108,11 @@ export function getCaptureState() {
     sessionSetFailures: params.has("sessionSetFailures")
       ? Math.max(0, Number(params.get("sessionSetFailures")) || 0)
       : 0,
+    // One entry per session read, in order: fail, reject, malformed, missing or hold.
+    sessionGetFaults: asString(params.get("sessionGetFaults"))
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean),
     permissionState: asString(params.get("permission"), "full"),
     permissionRequestOutcome: asString(params.get("permissionRequest"), "grant"),
     storage: {

@@ -1,7 +1,19 @@
 # Surfaced Asset Storyboard
 
 **Status:** Historical plan, superseded by the light-theme redesign and the close-up screenshot set\
-**Last updated:** 2026-11-11
+**Last updated:** 2026-12-16
+
+## Approved opening frame
+
+Variant C opens both galleries. The Surfaced icon and name sit above a centered headline with the number and screen unit in teal. Two lines explain the choice of threshold and the freedom to continue. A large waterline separates the light header from a softened, localized feed. At exactly seven screens the real first reminder shows one lit chevron, the dismiss button and its own small wave at rest.
+
+## Gallery and demo
+
+The repository has S1–S5 and the small Chrome tile in English, Polish and French. AMO uses S1–S5 and Chrome uses S1–S4. See [current scenes](screenshot-scenes.md) for copy and [final assets](final-assets.md) for paths.
+
+The gallery follows the seven-screen example through the next two reminders, a site override, a custom message and the dark Android popup. The English demo follows one tab from four screens to fourteen. The reader dismisses the first card at seven and continues scrolling until the second card appears.
+
+## Original proposal
 
 This document is the original plan for Surfaced's public-facing visuals. The accepted set differs from it: compositions use a light background, deeper reminder zones move through deeper blues instead of amber and coral, `amo-s5-android-popup.png` is rendered in the capture harness rather than on a device, and the scene list and filenames below were replaced by a set built around enlarged reminders and popups. Where this plan disagrees with [screenshot-scenes.md](screenshot-scenes.md) or [final-assets.md](final-assets.md), they win.
 

@@ -1,3 +1,4 @@
+import { setStageCopy } from "./shared/stage-copy.mjs";
 import "../../shared/reminder-view.js";
 import { getCaptureState, setCaptureReady, waitForAnimationFrames } from "./shared/capture-state.mjs";
 import { getMessages } from "./shared/en-messages.mjs";
@@ -13,13 +14,6 @@ const ZONES = [
 const state = getCaptureState();
 const messages = getMessages(state.language);
 const { createReminderCard, createReminderStyles } = globalThis.SurfacedReminderView;
-
-function setCopy() {
-  document.getElementById("copyEyebrow").textContent = state.stageEyebrow;
-  document.getElementById("copyTitle").textContent = state.stageTitle;
-  document.getElementById("copySubtitle").textContent = state.stageSubtitle;
-  document.getElementById("copyPanel").hidden = !state.stageTitle && !state.stageSubtitle;
-}
 
 // The unit follows the locale's plural rules, as it does in the popup.
 function formatScreens(value) {
@@ -57,7 +51,7 @@ function renderDepths() {
   });
 }
 
-setCopy();
+setStageCopy(state);
 renderDepths();
 await waitForAnimationFrames(4);
 setCaptureReady();

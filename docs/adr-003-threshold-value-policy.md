@@ -11,7 +11,7 @@ However, real user preferences are broader:
 
 - some users want a much deeper threshold such as `20`, `50`, or `100`
 - some users want fractional thresholds
-- manual input in a number field means we must expect values outside the recommended UI range
+- manual input in the threshold field means we must expect values outside the recommended UI range (ADR-009 describes how the field shows and reads them)
 
 The question is not whether to hard-limit those values for product reasons, but how to keep the runtime safe when values are entered manually or stored from older versions.
 

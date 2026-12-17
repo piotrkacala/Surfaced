@@ -8,7 +8,7 @@
   list-style: none;
   display: grid;
   gap: var(--gap);
-  zoom: 1.3;
+  zoom: 1.26;
 }
 
 .depths__step {
@@ -55,12 +55,17 @@
 }
 
 .depths__label {
-  color: #576c7b;
-  font-size: 13px;
+  color: #365466;
+  font-size: 15px;
   font-weight: 600;
   line-height: 18px;
 }
 
 .depths .notification {
-  width: 460px;
+  width: 476px;
+}
+
+/* Center the timeline above the waterline, alongside the caption. */
+.stage--gallery .stage__product {
+  bottom: 60px;
 }

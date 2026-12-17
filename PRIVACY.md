@@ -1,6 +1,6 @@
 # Surfaced Privacy Policy
 
-**Last updated:** 2026-07-15
+**Last updated:** 2026-12-16
 
 Surfaced is designed to work locally in your browser.
 
@@ -32,7 +32,7 @@ Surfaced stores extension settings locally in your browser extension storage. Th
 
 These settings stay on your device unless your browser itself provides separate backup, sync, or migration behavior outside Surfaced.
 
-Surfaced also stores the temporary global pause state in browser session storage. It stays on the device, is not part of persistent settings, and is cleared when the browser or extension session restarts.
+Surfaced also stores the temporary global pause state, and a count of completed settings imports that keeps open popups consistent, in browser session storage. Both stay on the device, are not part of persistent settings, and are cleared when the browser or extension session restarts.
 
 Surfaced does not use `storage.sync`. The site settings manager reads and changes the same local per-site settings listed above; it does not create an online account or a separate data store.
 

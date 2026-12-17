@@ -1,23 +1,9 @@
+import { setStageCopy } from "./shared/stage-copy.mjs";
 import { mountPopup } from "../../shared/popup/popup-core.mjs";
 import { getCaptureState, setCaptureReady, wait, waitForAnimationFrames } from "./shared/capture-state.mjs";
 import { installBrowserStub } from "./shared/browser-stub.mjs";
 
 const state = installBrowserStub() || getCaptureState();
-
-function setCopy() {
-  const copyPanel = document.getElementById("copyPanel");
-  const eyebrow = document.getElementById("copyEyebrow");
-  const title = document.getElementById("copyTitle");
-  const subtitle = document.getElementById("copySubtitle");
-
-  eyebrow.textContent = state.stageEyebrow;
-  title.textContent = state.stageTitle;
-  subtitle.textContent = state.stageSubtitle;
-
-  if (!state.stageTitle && !state.stageSubtitle) {
-    copyPanel.hidden = true;
-  }
-}
 
 function configureShell() {
   const shell = document.getElementById("popupShell");
@@ -133,14 +119,24 @@ async function applySiteOverrideMotion(shadowRoot) {
   }
 }
 
-// Shows the last sections of the desktop popup, as after scrolling it down.
-async function scrollPopupIfNeeded(shadowRoot) {
-  if (state.popupScroll !== "end") {
-    return;
+// Size the window around complete sections. Measure after localization since
+// line breaks, the height of the preview and the footer vary by language.
+async function scrollPopupIfNeeded(root) {
+  const content = root.querySelector(".content");
+  if (state.popupScroll === "editor" || state.popupScroll === "site") {
+    const screen = document.getElementById("popupScreen");
+    const editor = state.popupScroll === "editor";
+    const section = root.querySelector(editor ? "#notificationText" : "#siteSettingsManager").closest(".section");
+    const box = section.getBoundingClientRect();
+    const header = root.querySelector(".header").getBoundingClientRect();
+    const footerHeight = state.platform === "android" ? 0 : root.querySelector(".footer").getBoundingClientRect().height;
+    // Leave half the inter-section gap on each exposed edge.
+    const top = editor ? box.top - 5 * state.popupZoom : header.bottom;
+    screen.style.height = `${Math.ceil((header.height + box.bottom - top + footerHeight) / state.popupZoom) + 5}px`;
+    if (editor) content.scrollTop = (top - header.bottom) / state.popupZoom;
+  } else if (state.popupScroll === "end") {
+    content.scrollTop = content.scrollHeight;
   }
-
-  const content = query(shadowRoot, ".content");
-  content.scrollTop = content.scrollHeight;
   await waitForAnimationFrames(2);
 }
 
@@ -161,7 +157,7 @@ async function applyMotion(shadowRoot) {
 }
 
 async function init() {
-  setCopy();
+  setStageCopy(state);
   configureShell();
 
   mountPopup(state.platform === "android"

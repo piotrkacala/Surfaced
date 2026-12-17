@@ -1,7 +1,7 @@
 import { getCaptureState } from "./capture-state.mjs";
-import { getMessages } from "./en-messages.mjs";
+import { getMessagePlaceholders, getMessages } from "./en-messages.mjs";
 
-function formatMessage(template, substitutions) {
+function formatMessage(template, substitutions, placeholders = {}) {
   if (!template) {
     return "";
   }
@@ -13,6 +13,13 @@ function formatMessage(template, substitutions) {
       : [substitutions];
 
   return template.replace(/\$([A-Z0-9_]+)\$/gi, (match, token) => {
+    // A named placeholder whose content is "$n" takes the n-th substitution.
+    const content = placeholders[token.toLowerCase()];
+    const contentIndex = /^\$(\d+)$/.exec(content || "")?.[1];
+    if (contentIndex && values[Number(contentIndex) - 1] !== undefined) {
+      return String(values[Number(contentIndex) - 1]);
+    }
+
     if (["HOST", "VALUE"].includes(token.toUpperCase()) && values[0] !== undefined) {
       return String(values[0]);
     }
@@ -106,6 +113,70 @@ function createStorageArea(initialStore, changeListeners, failureState) {
   };
 }
 
+// Models runtime.connect: messages arrive in order on a later task, and a
+// disconnect reaches only the other end, after messages sent before it.
+function createPortPair(name, onBackgroundPort) {
+  const queue = [];
+  let scheduled = false;
+
+  function deliver(task) {
+    queue.push(task);
+    if (!scheduled) {
+      scheduled = true;
+      setTimeout(() => {
+        scheduled = false;
+        queue.splice(0).forEach((next) => next());
+      }, 0);
+    }
+  }
+
+  function createEnd() {
+    const messageListeners = [];
+    const disconnectListeners = [];
+    return {
+      name,
+      connected: true,
+      peer: null,
+      onMessage: { addListener: (listener) => messageListeners.push(listener) },
+      onDisconnect: { addListener: (listener) => disconnectListeners.push(listener) },
+      postMessage(message) {
+        if (!this.connected) {
+          throw new Error("Attempting to use a disconnected port object");
+        }
+        const peer = this.peer;
+        const copy = JSON.parse(JSON.stringify(message));
+        deliver(() => {
+          if (peer.connected) {
+            peer.messageListeners.forEach((listener) => listener(copy, peer));
+          }
+        });
+      },
+      disconnect() {
+        if (!this.connected) {
+          return;
+        }
+        this.connected = false;
+        const peer = this.peer;
+        deliver(() => {
+          if (peer.connected) {
+            peer.connected = false;
+            peer.disconnectListeners.forEach((listener) => listener(peer));
+          }
+        });
+      },
+      messageListeners,
+      disconnectListeners,
+    };
+  }
+
+  const popupEnd = createEnd();
+  const backgroundEnd = createEnd();
+  popupEnd.peer = backgroundEnd;
+  backgroundEnd.peer = popupEnd;
+  deliver(() => onBackgroundPort(backgroundEnd));
+  return { popupEnd, backgroundEnd };
+}
+
 export function installBrowserStub() {
   const state = getCaptureState();
   if (window.browser) {
@@ -114,6 +185,7 @@ export function installBrowserStub() {
 
   const storageChangeListeners = [];
   const messages = getMessages(state.language);
+  const messagePlaceholders = getMessagePlaceholders(state.language);
   const runtimeListeners = [];
   const runtimeMessages = [];
   const permissionCalls = [];
@@ -131,19 +203,80 @@ export function installBrowserStub() {
   let permissionState = state.permissionState;
   const badgeValues = [];
   const storageArea = createStorageArea(state.storage, storageChangeListeners, failureState);
-  const settingsStore = window.SurfacedSettings.createSettingsStore(storageArea, {
-    defaultText: messages.defaultNotificationText,
-  });
-  const handleSettingsMessage = window.SurfacedSettings.createSettingsMessageHandler(settingsStore);
+  // Session storage keeps the import generation across a background restart.
+  const sessionValues = {};
+  const generationFailureState = { get: state.generationGetFailures };
+  const generationArea = {
+    async get(key) {
+      if (generationFailureState.get > 0) {
+        generationFailureState.get -= 1;
+        throw new Error("Simulated storage.session read failure");
+      }
+      return Object.prototype.hasOwnProperty.call(sessionValues, key) ? { [key]: sessionValues[key] } : {};
+    },
+    async set(values) {
+      Object.assign(sessionValues, values);
+    },
+  };
+  const broadcastState = { suppressSettingsReplaced: false };
+  let settingsStore = null;
+  let thresholdDrafts = null;
+  let handleSettingsMessage = null;
+
+  function startBackground() {
+    settingsStore = window.SurfacedSettings.createSettingsStore(storageArea, {
+      defaultText: messages.defaultNotificationText,
+      generationArea,
+    });
+    thresholdDrafts = window.SurfacedSettings.createThresholdDraftCoordinator(settingsStore);
+    handleSettingsMessage = window.SurfacedSettings.createSettingsMessageHandler(settingsStore, {
+      thresholdDrafts,
+      onReplaced(settings, generation) {
+        if (broadcastState.suppressSettingsReplaced) {
+          return;
+        }
+        const message = { type: window.SurfacedSettings.SETTINGS_REPLACED_MESSAGE, settings, generation };
+        setTimeout(() => runtimeListeners.forEach((listener) => listener(message, {})), 0);
+      },
+    });
+  }
+
+  startBackground();
+  const portPairs = [];
+  // Draft messages as the popup sent them, for ordering assertions.
+  const draftPortMessages = [];
   const sessionMessageTypes = window.SurfacedSessionPause.MESSAGE_TYPES;
+
+  // Scripted session read faults, consumed one per read before the failure
+  // count. A held read answers with the state at the time of the request once
+  // the test releases it, like a reply that arrives late.
+  const sessionGetFaults = [...state.sessionGetFaults];
+  const heldSessionGets = [];
 
   async function handleSessionMessage(message) {
     if (message?.type === sessionMessageTypes.get) {
+      const fault = sessionGetFaults.shift() ?? null;
+      if (fault === "reject") {
+        throw new Error("Injected session request failure");
+      }
+      if (fault === "missing") {
+        return undefined;
+      }
+      if (fault === "malformed") {
+        return { ok: true, resumeCount: sessionResumeCount };
+      }
+      if (fault === "fail") {
+        return { ok: false, error: "SESSION_STORAGE_READ_FAILED" };
+      }
       if (sessionFailureState.get > 0) {
         sessionFailureState.get -= 1;
         return { ok: false, error: "SESSION_STORAGE_READ_FAILED" };
       }
-      return { ok: true, paused: sessionPaused, resumeCount: sessionResumeCount };
+      const response = { ok: true, paused: sessionPaused, resumeCount: sessionResumeCount };
+      if (fault === "hold") {
+        await new Promise((resolve) => heldSessionGets.push(resolve));
+      }
+      return response;
     }
 
     if (message?.type === sessionMessageTypes.set) {
@@ -173,7 +306,7 @@ export function installBrowserStub() {
   window.browser = {
     i18n: {
       getMessage(key, substitutions) {
-        return formatMessage(messages[key], substitutions);
+        return formatMessage(messages[key], substitutions, messagePlaceholders[key]);
       },
       getUILanguage() {
         return state.language;
@@ -260,6 +393,16 @@ export function installBrowserStub() {
       getURL(path) {
         return new URL(path, `${window.location.origin}/`).toString();
       },
+      connect({ name } = {}) {
+        const pair = createPortPair(name, (backgroundEnd) => {
+          if (name === window.SurfacedSettings.THRESHOLD_DRAFT_PORT && backgroundEnd.connected) {
+            backgroundEnd.onMessage.addListener((message) => draftPortMessages.push(message));
+            thresholdDrafts.connect(backgroundEnd);
+          }
+        });
+        portPairs.push(pair);
+        return pair.popupEnd;
+      },
       sendMessage(message) {
         runtimeMessages.push(message);
         const settingsResponse = handleSettingsMessage(message);
@@ -293,12 +436,47 @@ export function installBrowserStub() {
     tabCalls,
     failureState,
     sessionFailureState,
+    generationFailureState,
+    sessionGetFaults,
+    get heldSessionGets() {
+      return heldSessionGets.length;
+    },
+    releaseSessionGet() {
+      heldSessionGets.shift()?.();
+    },
     get sessionPaused() {
       return sessionPaused;
     },
     badgeValues,
     storageArea,
-    settingsStore,
+    get settingsStore() {
+      return settingsStore;
+    },
+    broadcastState,
+    draftPortMessages,
+    get pendingThresholdDrafts() {
+      return thresholdDrafts.pendingCount();
+    },
+    get openPorts() {
+      return portPairs.filter(({ popupEnd }) => popupEnd.connected).length;
+    },
+    // Models the popup closing: the background sees its ports disconnect.
+    closePopupPorts() {
+      portPairs.forEach(({ popupEnd }) => popupEnd.disconnect());
+    },
+    // Models a stopped service worker: ports drop without a disconnect in the
+    // background, which restarts with an empty draft coordinator.
+    restartBackground() {
+      portPairs.forEach(({ backgroundEnd }) => {
+        if (backgroundEnd.connected) {
+          backgroundEnd.messageListeners.length = 0;
+          backgroundEnd.disconnectListeners.length = 0;
+          backgroundEnd.disconnect();
+        }
+      });
+      // The restarted background rereads storage and the session generation.
+      startBackground();
+    },
   };
 
   return state;

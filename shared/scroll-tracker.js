@@ -35,6 +35,13 @@
     return -1;
   }
 
+  // Neumaier's correction also handles a term larger than the running sum.
+  function additionError(sum, term, nextSum) {
+    return Math.abs(sum) >= Math.abs(term)
+      ? (sum - nextSum) + term
+      : (term - nextSum) + sum;
+  }
+
   function createTrailingThrottle(fn, delay) {
     if (typeof fn !== "function") {
       throw new TypeError("A throttled function is required");
@@ -107,16 +114,46 @@
     let notificationVisible = false;
     let currentThreshold = positiveNumber(threshold, 7);
     let currentViewportHeight = positiveNumber(viewportHeight, 1);
+    let completedScreens = 0;
+    let screenCorrection = 0;
+    let segmentPixels = 0;
+    let segmentHeight = currentViewportHeight;
+    let scrolledScreens = 0;
     const multipliers = Array.isArray(zoneMultipliers) && zoneMultipliers.length > 0
       ? zoneMultipliers.map((value) => positiveNumber(value, 1))
       : [...DEFAULT_ZONE_MULTIPLIERS];
     const jumpScreens = positiveNumber(largeDeltaScreens, DEFAULT_LARGE_DELTA_SCREENS);
     const topScreens = nonNegativeNumber(nearTopScreens, DEFAULT_NEAR_TOP_SCREENS);
 
-    function state(extra = {}) {
-      const scrolledScreens = totalDistance / currentViewportHeight;
-      const zoneIndex = zoneForScreens(scrolledScreens, currentThreshold, multipliers);
+    function clearScreenProgress() {
+      completedScreens = 0;
+      screenCorrection = 0;
+      segmentPixels = 0;
+      segmentHeight = currentViewportHeight;
+      scrolledScreens = 0;
+    }
 
+    function addScreenProgress(delta) {
+      if (currentViewportHeight !== segmentHeight) {
+        const term = segmentPixels / segmentHeight;
+        const nextSum = completedScreens + term;
+        screenCorrection += additionError(completedScreens, term, nextSum);
+        completedScreens = nextSum;
+        segmentPixels = 0;
+        segmentHeight = currentViewportHeight;
+      }
+
+      segmentPixels += delta;
+      // Include the open segment with the same correction without closing it.
+      const term = segmentPixels / segmentHeight;
+      const nextSum = completedScreens + term;
+      scrolledScreens = nextSum + (screenCorrection + additionError(completedScreens, term, nextSum));
+      if (scrolledScreens <= 0) {
+        clearScreenProgress();
+      }
+    }
+
+    function state(extra = {}, zoneIndex = zoneForScreens(scrolledScreens, currentThreshold, multipliers)) {
       return {
         totalDistance,
         scrolledScreens,
@@ -138,13 +175,13 @@
         lastScrollTop = 0;
       }
       totalDistance = 0;
+      clearScreenProgress();
       currentZoneIndex = -1;
       dismissedZoneIndex = -1;
       notificationVisible = false;
     }
 
-    function applyZoneTransition({ thresholdChanged = false } = {}) {
-      const scrolledScreens = totalDistance / currentViewportHeight;
+    function applyZoneTransition(extra, thresholdChanged = false) {
       const targetZoneIndex = zoneForScreens(scrolledScreens, currentThreshold, multipliers);
       let notificationAction = "none";
 
@@ -177,7 +214,7 @@
         dismissedZoneIndex = -1;
       }
 
-      return notificationAction;
+      return state({ ...extra, notificationAction }, targetZoneIndex);
     }
 
     function reset(reason = "reset") {
@@ -202,7 +239,20 @@
       });
     }
 
-    function observe({ target, scrollTop, viewportHeight: nextViewportHeight } = {}) {
+    function observe(context) {
+      return advance(context, { countDownward: true });
+    }
+
+    // Brings the tracker to a position reached while it was not observing,
+    // such as while a restored page verified its state. The cycle, depth and
+    // dismissals stay. Downward movement adds no depth; upward movement,
+    // including a return to the top, is classified as by observe(). A
+    // different target only becomes the new baseline.
+    function resync(context) {
+      return advance(context, { countDownward: false });
+    }
+
+    function advance({ target, scrollTop, viewportHeight: nextViewportHeight } = {}, { countDownward }) {
       currentViewportHeight = positiveNumber(nextViewportHeight, currentViewportHeight);
       const position = nonNegativeNumber(scrollTop);
 
@@ -261,10 +311,19 @@
         reason = "large-positive-capped";
       }
 
-      totalDistance = Math.max(0, totalDistance + appliedDelta);
-      const notificationAction = applyZoneTransition();
+      if (!countDownward && appliedDelta > 0) {
+        appliedDelta = 0;
+        reason = "resync-downward-ignored";
+      }
 
-      return state({ rawDelta, appliedDelta, reason, reset: false, notificationAction });
+      totalDistance = Math.max(0, totalDistance + appliedDelta);
+      if (appliedDelta < 0 && position === 0 && totalDistance === 0) {
+        // A short trip can balance in pixels but leave depth across two heights.
+        clearScreenProgress();
+      } else if (appliedDelta !== 0) {
+        addScreenProgress(appliedDelta);
+      }
+      return applyZoneTransition({ rawDelta, appliedDelta, reason, reset: false });
     }
 
     function dismiss() {
@@ -276,12 +335,18 @@
     }
 
     function setThreshold(nextThreshold) {
-      currentThreshold = positiveNumber(nextThreshold, currentThreshold);
-      const notificationAction = applyZoneTransition({ thresholdChanged: true });
-      return state({ reason: "threshold-changed", notificationAction });
+      const normalizedThreshold = positiveNumber(nextThreshold, currentThreshold);
+      // Every settings reload reapplies the page's threshold. Only a different
+      // value may lower the dismissed level; the same value keeps the cycle's
+      // dismissals, whatever else in the settings changed.
+      const thresholdChanged = normalizedThreshold !== currentThreshold;
+      currentThreshold = normalizedThreshold;
+      return applyZoneTransition({
+        reason: thresholdChanged ? "threshold-changed" : "threshold-unchanged",
+      }, thresholdChanged);
     }
 
-    return Object.freeze({ dismiss, observe, rebase, reset, setThreshold, snapshot: state });
+    return Object.freeze({ dismiss, observe, rebase, reset, resync, setThreshold, snapshot: state });
   }
 
   return Object.freeze({

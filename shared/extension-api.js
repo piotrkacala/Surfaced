@@ -35,8 +35,10 @@
     },
     i18n: chromeApi.i18n,
     runtime: {
+      connect: chromeApi.runtime.connect?.bind(chromeApi.runtime),
       getURL: chromeApi.runtime.getURL.bind(chromeApi.runtime),
       getPlatformInfo: promisify(chromeApi.runtime, "getPlatformInfo"),
+      onConnect: chromeApi.runtime.onConnect,
       onMessage: chromeApi.runtime.onMessage,
       sendMessage: promisify(chromeApi.runtime, "sendMessage"),
     },

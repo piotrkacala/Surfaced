@@ -8,7 +8,7 @@
     "description": "Short brand name used in the popup and settings import page."
   },
   "extensionDescription": {
-    "message": "A gentle reminder when you've scrolled too deep. Set your own depth for doomscrolling and endless feeds. Private, no blocking.",
+    "message": "Choose how many screens to scroll before a gentle reminder. Surfaced works locally and lets you keep scrolling.",
     "description": "Description of the extension shown in the add-ons manager and as the Chrome Web Store summary. Keep it within 132 characters."
   },
   "actionTitle": {
@@ -51,6 +51,28 @@
     "message": "You can also enter a custom value, for example 5.5 or 20.",
     "description": "Helper text explaining that custom threshold values are supported."
   },
+  "popupThresholdDefaultRole": {
+    "message": "Default threshold for other sites.",
+    "description": "Shown below the global threshold while the current site uses its own threshold. Keep it free of numbers."
+  },
+  "popupThresholdSchedule": {
+    "message": "Reminder thresholds: $SCHEDULE$.",
+    "description": "Screen reader description of the three reminder levels below the threshold that applies to the current site.",
+    "placeholders": {
+      "schedule": {
+        "content": "$1",
+        "example": "7, 14, and 21 screens"
+      }
+    }
+  },
+  "popupRemindersOffTitle": {
+    "message": "Reminders off.",
+    "description": "Emphasized status in the popup header while Surfaced is turned off globally."
+  },
+  "popupRemindersOffDetail": {
+    "message": "You can still change settings.",
+    "description": "Follows the emphasized off status in the popup header."
+  },
   "popupThresholdBehaviorHint": {
     "message": "Later reminders: 2× and 3× this value.",
     "description": "Helper text explaining the later depth zones."
@@ -64,20 +86,34 @@
     "description": "Title for the popup section that customizes the shallow reminder copy."
   },
   "popupNotificationTextHint": {
-    "message": "This text appears in the first reminder.",
+    "message": "Your changes appear the next time the first reminder is shown.",
     "description": "Helper text under the reminder text section title."
   },
   "popupPreviewLabel": {
     "message": "Preview",
     "description": "Label above the inline reminder preview in the popup."
   },
+  "popupPreviewTruncation": {
+    "message": "Long messages may be shortened to three lines.",
+    "description": "Hint shown when the popup preview clips the reminder message."
+  },
   "enabledOnSite": {
     "message": "Enabled on this site",
-    "description": "Label for the per-site toggle when no hostname is available."
+    "description": "Visible label for the current site's toggle. The section heading above it names the hostname."
+  },
+  "ariaEnabledOnThisSite": {
+    "message": "Enabled on this site: $HOST$",
+    "description": "Accessible name of the current site's toggle. Starts with the visible enabledOnSite label, then names the hostname.",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "reddit.com"
+      }
+    }
   },
   "enabledOnHost": {
     "message": "Enabled on $HOST$",
-    "description": "Label for the per-site toggle showing the current hostname.",
+    "description": "Accessible name of a saved site's toggle in the site settings manager.",
     "placeholders": {
       "host": {
         "content": "$1",
@@ -104,6 +140,10 @@
   "storageWriteError": {
     "message": "Surfaced couldn't save your latest change. Try again before editing more settings.",
     "description": "Error shown when writing persistent settings fails."
+  },
+  "storageChangeNotSaved": {
+    "message": "Your latest change wasn't saved. Try again to reload your settings, then make the change again.",
+    "description": "Error shown when Surfaced refused a change, or no longer holds it, so the user has to make it again after reloading the settings."
   },
   "storageRetry": {
     "message": "Try again",
@@ -327,9 +367,17 @@
     "message": "This site",
     "description": "Fallback title for the current site settings block when no hostname is available."
   },
-  "popupSiteDescription": {
-    "message": "Adjust how Surfaced behaves on the page you're viewing.",
-    "description": "Description text below the current site section title."
+  "popupSiteDescriptionDefault": {
+    "message": "This site uses the default threshold.",
+    "description": "Description below the current site title when the site follows the global threshold. It names the configured threshold, not whether reminders run now."
+  },
+  "popupSiteDescriptionCustom": {
+    "message": "This site has its own reminder threshold.",
+    "description": "Description below the current site title when the site has a custom threshold."
+  },
+  "popupSiteDescriptionOff": {
+    "message": "Reminders are off on this site.",
+    "description": "Description below the current site title when Surfaced is turned off for the current site."
   },
   "popupCurrentSiteUnavailable": {
     "message": "Site-specific settings are unavailable here because Surfaced could not read the current page address.",
@@ -342,10 +390,6 @@
   "popupSiteOverrideToggleLabel": {
     "message": "Use a different value on this site",
     "description": "Visible label for enabling a site-specific threshold override."
-  },
-  "popupSiteOverrideInputLabel": {
-    "message": "Show the reminder after",
-    "description": "Label above the site-specific threshold input controls."
   },
   "manageSites": {
     "message": "Manage site settings",
@@ -405,20 +449,64 @@
   "settingsImportPauseNotice": { "message": "Pause for the current browser session is not included and will stay as it is.", "description": "Notice that session pause is not imported." },
   "settingsImportChooseFileAction": { "message": "Choose settings file", "description": "Visible label that opens the settings file picker." },
   "settingsImportChooseOtherAction": { "message": "Choose another file", "description": "Action that picks a different settings file from the preview." },
-  "settingsImportAcceptedFormat": { "message": "JSON files up to 256 KB (.json)", "description": "Accepted file format and size shown beside the file picker." },
-  "settingsImportPreviewEyebrow": { "message": "No changes yet", "description": "Short reassurance above the import preview." },
-  "settingsImportPreviewTitle": { "message": "Review imported settings", "description": "Heading for the import preview shown before confirmation." },
+  "settingsImportAcceptedFormat": { "message": "JSON files up to 256 KiB (.json)", "description": "Accepted file format and size shown beside the file picker." },
+  "settingsImportPreviewEyebrow": { "message": "Not applied yet", "description": "Short label above the import preview. Hidden while the import is saving." },
+  "settingsImportPreviewTitle": { "message": "Review changes", "description": "Heading for the import preview shown before confirmation." },
   "settingsImportPreviewThreshold": { "message": "Reminder threshold", "description": "Import preview label for the global threshold." },
   "settingsImportPreviewText": { "message": "First reminder text", "description": "Import preview label for custom reminder text." },
   "settingsImportPreviewEnabled": { "message": "Globally enabled", "description": "Import preview label for the global enabled setting." },
-  "settingsImportPreviewDisabledDomains": { "message": "Disabled sites", "description": "Import preview label for the disabled domains count." },
-  "settingsImportPreviewOverrides": { "message": "Site overrides", "description": "Import preview label for the site override count." },
   "settingsImportStateEnabled": { "message": "Yes", "description": "Enabled value in the import preview." },
   "settingsImportStateDisabled": { "message": "No", "description": "Disabled value in the import preview." },
   "settingsImportReplaceAction": { "message": "Replace settings", "description": "Explicit confirmation that replaces every persistent setting with the import preview." },
   "settingsImportCancelAction": { "message": "Cancel", "description": "Action that cancels a settings import preview." },
   "ariaReplaceSettings": { "message": "Replace all persistent settings with this imported set", "description": "Accessible label for import confirmation." },
   "ariaCancelSettingsImport": { "message": "Cancel settings import without changing current settings", "description": "Accessible label for cancelling import preview." },
+  "settingsImportSaving": { "message": "Saving settings…", "description": "Status shown while a confirmed import is being saved. Cancelling and choosing another file are unavailable until it finishes." },
+  "settingsImportChecking": { "message": "Checking the backup…", "description": "Status while a chosen backup file is read, validated and compared with the current settings." },
+  "settingsImportComparing": { "message": "Checking your current settings…", "description": "Status while the import page reads the current settings again to compare them with the backup." },
+  "settingsImportVerifying": { "message": "Checking your current settings…", "description": "Status while reading the current settings after an unanswered import." },
+  "settingsImportBackupFileLabel": { "message": "Backup file:", "description": "Screen reader prefix before the selected backup file name. Not shown visually." },
+  "settingsImportExportedAt": { "message": "Exported $DATE$", "description": "When the backup was exported, from the date stored in the file.", "placeholders": { "date": { "content": "$1", "example": "December 1, 2026 at 2:32 PM" } } },
+  "settingsImportSummaryChanged": { "message": "Here's what replacing your current settings changes.", "description": "Introduces the comparison when the backup differs from the current settings." },
+  "settingsImportSummaryIdentical": { "message": "This backup matches your current settings. Replacing them changes nothing.", "description": "Shown when the backup holds exactly the current settings." },
+  "settingsImportRowChanged": { "message": "Changed", "description": "Marks a setting whose imported value differs from the current one." },
+  "settingsImportRowUnchanged": { "message": "Unchanged", "description": "Marks a setting whose imported value equals the current one." },
+  "settingsImportValueNow": { "message": "Now", "description": "Label for the current value of a changed setting." },
+  "settingsImportValueAfter": { "message": "After import", "description": "Label for the value a changed setting gets from the backup." },
+  "settingsImportPreviewSites": { "message": "Site settings", "description": "Comparison label for all saved site rules: sites with reminders off or a custom threshold." },
+  "settingsImportSiteCountOne": { "message": "$COUNT$ site", "description": "Number of sites with saved settings, singular form.", "placeholders": { "count": { "content": "$1", "example": "1" } } },
+  "settingsImportSiteCountFew": { "message": "$COUNT$ sites", "description": "Number of sites with saved settings, 'few' plural form.", "placeholders": { "count": { "content": "$1", "example": "3" } } },
+  "settingsImportSiteCountMany": { "message": "$COUNT$ sites", "description": "Number of sites with saved settings, 'many' plural form.", "placeholders": { "count": { "content": "$1", "example": "12" } } },
+  "settingsImportSiteCountOther": { "message": "$COUNT$ sites", "description": "Number of sites with saved settings, general plural form.", "placeholders": { "count": { "content": "$1", "example": "12" } } },
+  "settingsImportSitesRemovedCount": { "message": "Removed: $COUNT$", "description": "Number of sites whose saved settings the import removes.", "placeholders": { "count": { "content": "$1", "example": "3" } } },
+  "settingsImportSitesChangedCount": { "message": "Changed: $COUNT$", "description": "Number of sites whose saved settings the import changes.", "placeholders": { "count": { "content": "$1", "example": "2" } } },
+  "settingsImportSitesAddedCount": { "message": "New: $COUNT$", "description": "Number of sites the import adds saved settings for.", "placeholders": { "count": { "content": "$1", "example": "4" } } },
+  "settingsImportShowSiteChanges": { "message": "Show site changes", "description": "Expands the per-site list of changes." },
+  "settingsImportHideSiteChanges": { "message": "Hide site changes", "description": "Collapses the per-site list of changes." },
+  "settingsImportGroupRemoved": { "message": "Removed site settings", "description": "Heading for sites that lose all saved settings and follow the global settings again." },
+  "settingsImportGroupChanged": { "message": "Changed site settings", "description": "Heading for sites that keep saved settings with a different value." },
+  "settingsImportGroupAdded": { "message": "New site settings", "description": "Heading for sites that get saved settings from the import." },
+  "settingsImportSiteTurnsOff": { "message": "Becomes disabled", "description": "A site's reminders get turned off by the import." },
+  "settingsImportSiteTurnsOn": { "message": "Becomes enabled", "description": "A site's reminders get turned back on by the import." },
+  "settingsImportSiteStaysOff": { "message": "Stays disabled", "description": "A site stays disabled while another of its settings changes." },
+  "settingsImportSiteThresholdAdded": { "message": "Custom threshold added: $VALUE$", "description": "A site gets a custom threshold.", "placeholders": { "value": { "content": "$1", "example": "12 screens" } } },
+  "settingsImportSiteThresholdRemoved": { "message": "Custom threshold removed (now $VALUE$)", "description": "A site loses its custom threshold and uses the global one.", "placeholders": { "value": { "content": "$1", "example": "10 screens" } } },
+  "settingsImportSiteThresholdChanged": { "message": "Custom threshold: now $BEFORE$, after import $AFTER$", "description": "A site's custom threshold changes value.", "placeholders": { "before": { "content": "$1", "example": "10 screens" }, "after": { "content": "$2", "example": "12 screens" } } },
+  "settingsImportSiteThresholdKept": { "message": "Custom threshold stays $VALUE$", "description": "A site keeps its custom threshold while another of its settings changes.", "placeholders": { "value": { "content": "$1", "example": "10 screens" } } },
+  "settingsImportShowMore": { "message": "Show more ($COUNT$ left)", "description": "Shows the next sites of a long list of site changes.", "placeholders": { "count": { "content": "$1", "example": "1,250" } } },
+  "settingsImportRetryAction": { "message": "Try again", "description": "Reads the current settings again after a failed comparison." },
+  "settingsImportCheckAgainAction": { "message": "Check again", "description": "Reads the current settings again after an unanswered import." },
+  "settingsImportExportLimitWarning": { "message": "You can import these settings, but they are too large for Surfaced to export again. Keep this file as your backup. To export again later, shorten the reminder text or remove some site settings.", "description": "Warning before confirming an import whose settings Surfaced could not export again within the backup size limit. Importing stays possible." },
+  "settingsImportErrorCompare": { "message": "Surfaced couldn't read your current settings, so it can't show what would change.", "description": "Error when the current settings cannot be read for the comparison." },
+  "settingsImportErrorChanged": { "message": "Your settings changed before the import started, so nothing was replaced. Review the updated changes and confirm again.", "description": "Error when the background refused an import because the settings no longer matched the comparison." },
+  "settingsImportErrorUnconfirmed": { "message": "Surfaced didn't confirm the import and couldn't read your current settings. Select Check again to read them.", "description": "An unanswered import followed by an unavailable settings read." },
+  "settingsImportReviewAction": { "message": "Review changes", "description": "Returns to the updated comparison and enables a fresh confirmation." },
+  "settingsImportShowFullText": { "message": "Show full reminder text", "description": "Expands the reminder text in the comparison." },
+  "settingsImportHideFullText": { "message": "Shorten reminder text", "description": "Collapses the reminder text in the comparison." },
+  "settingsImportErrorPendingEdit": { "message": "A settings edit couldn't be saved. Retry saving it in the Surfaced popup, then try the comparison again here.", "description": "Shown when a pending settings edit prevents an import comparison." },
+  "settingsImportUnconfirmedMatch": { "message": "Surfaced didn't confirm the import. At the last check, your settings matched this backup.", "description": "An unanswered import followed by a read that matches the backup." },
+  "settingsImportUnconfirmedDifferent": { "message": "Surfaced didn't confirm the import. At the last check, your settings differed from this backup.", "description": "An unanswered import followed by a read that differs from the backup." },
+  "settingsImportUnconfirmedPendingEdit": { "message": "Surfaced didn't confirm the import. A settings edit couldn't be saved. Retry saving it in the Surfaced popup, then select Check again here.", "description": "An unanswered import followed by a read blocked by a pending edit." },
   "settingsExportSuccess": { "message": "Settings exported ✓", "description": "Status after creating the local export file." },
   "settingsExportError": { "message": "Surfaced couldn't export your settings.", "description": "Error shown when the local export cannot be created." },
   "settingsExportErrorTooLarge": { "message": "These settings are too large to export. Remove some site settings or shorten the reminder text, then try again.", "description": "Error shown when an export would exceed the import size limit." },
@@ -431,7 +519,7 @@
   "ariaImportAnotherSettingsFile": { "message": "Start another Surfaced settings import", "description": "Accessible label for beginning another import." },
   "settingsImportPageOpenError": { "message": "Surfaced couldn't open the settings import page. Try again.", "description": "Popup error when the persistent import page cannot be opened." },
   "settingsImportCloseTabError": { "message": "Surfaced couldn't close this tab automatically. You can close it with your browser controls.", "description": "Non-destructive error when the import page tab cannot close itself." },
-  "settingsImportErrorTooLarge": { "message": "This file is too large. Choose a Surfaced settings file smaller than 256 KB.", "description": "Error for an import file over the size limit." },
+  "settingsImportErrorTooLarge": { "message": "This file is too large. Choose a Surfaced settings file of 256 KiB (262,144 bytes) or less.", "description": "Error for an import file over the size limit." },
   "settingsImportErrorJson": { "message": "This file isn't valid JSON. Your settings were not changed.", "description": "Error for malformed imported JSON." },
   "settingsImportErrorVersion": { "message": "This backup uses an unsupported format version. Update Surfaced or choose a version 1 backup.", "description": "Error for an unknown settings export format version." },
   "settingsImportErrorStructure": { "message": "This isn't a complete Surfaced settings backup. Your settings were not changed.", "description": "Error for an invalid settings envelope or missing or extra settings fields." },
@@ -440,10 +528,6 @@
   "settingsImportErrorDuplicateHost": { "message": "The backup contains the same site more than once. Your settings were not changed.", "description": "Error for duplicate imported hostnames after normalization." },
   "settingsImportErrorRead": { "message": "Surfaced couldn't read this local file. Your settings were not changed.", "description": "Error for a local file read failure." },
   "settingsImportErrorWrite": { "message": "Surfaced couldn't replace your settings. Nothing was applied; try again.", "description": "Error for a failed background-owned import write." },
-  "noOverrides": {
-    "message": "No site-specific settings saved yet.",
-    "description": "Message shown when the saved site settings list is empty."
-  },
   "statusOverrideEnabled": {
     "message": "Custom threshold enabled for $HOST$",
     "description": "Status message when a custom threshold is enabled.",
@@ -457,16 +541,6 @@
   "statusOverrideDisabled": {
     "message": "Global threshold restored for $HOST$",
     "description": "Status message when a custom threshold is disabled.",
-    "placeholders": {
-      "host": {
-        "content": "$1",
-        "example": "reddit.com"
-      }
-    }
-  },
-  "ariaRemoveSiteOverride": {
-    "message": "Remove saved site setting for $HOST$",
-    "description": "Aria label for the button that removes a saved site-specific setting.",
     "placeholders": {
       "host": {
         "content": "$1",

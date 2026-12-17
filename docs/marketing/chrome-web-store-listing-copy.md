@@ -1,9 +1,9 @@
 # Chrome Web Store Listing Copy
 
 **Status:** Draft for manual publishing in Chrome Web Store
-**Last updated:** 2026-11-11
+**Last updated:** 2026-12-16
 
-This file contains ready-to-paste copy for the Chrome Web Store Developer Dashboard.
+Prepared for Surfaced 1.5.0 for Chrome desktop. The localized summaries below match the package. Publication is a separate step.
 
 References:
 
@@ -14,13 +14,7 @@ References:
 
 ## Package
 
-Upload:
-
-```text
-dist/surfaced-chrome-1.4.1.zip
-```
-
-The zip must contain `manifest.json` at the archive root.
+Build `dist/surfaced-chrome-1.5.0.zip` with `./build.sh chrome`. The ZIP must contain `manifest.json` at the archive root.
 
 ## Product Details
 
@@ -32,7 +26,7 @@ The zip must contain `manifest.json` at the archive root.
 | Polish | `Surfaced – Przypomnienia przy przewijaniu` |
 | French | `Surfaced – Rappels pour le défilement infini` |
 
-The Polish and French names are prepared for the next release. The uploaded 1.4.1 package uses the English name in every locale.
+Version 1.5.0 includes the Polish and French names. The uploaded 1.4.1 package uses the English name in every locale.
 
 ### Category
 
@@ -44,9 +38,9 @@ Chrome Web Store files mindfulness and self-help extensions under Well-being, wh
 
 Chrome Web Store takes the summary from the manifest `description`, so it comes from `extensionDescription` in `shared/_locales/` and changes only with a new version. The limit is 132 characters.
 
-- English: `A gentle reminder when you've scrolled too deep. Set your own depth for doomscrolling and endless feeds. Private, no blocking.`
-- Polish: `Dyskretne przypomnienie, gdy przewijasz zbyt daleko. Ustaw własny próg dla doomscrollingu i treści bez końca. Prywatnie, bez blokad.`
-- French: `Un rappel discret quand vous faites défiler trop loin. Votre seuil pour le doomscrolling et les fils sans fin. Privé, sans blocage.`
+- English: `Choose how many screens to scroll before a gentle reminder. Surfaced works locally and lets you keep scrolling.`
+- Polish: `Ustaw, po ilu ekranach chcesz dostać przypomnienie. Surfaced działa lokalnie i pozwala Ci przewijać dalej.`
+- French: `Choisissez le nombre d’écrans avant un rappel discret. Surfaced fonctionne en local. Vous pouvez continuer à faire défiler la page.`
 
 ### Default Language
 
@@ -54,11 +48,7 @@ English
 
 ### Detailed Description: English
 
-Come up for air.
-
-You open a page for a quick look. A few minutes later, you’re 20 screens deep.
-
-Surfaced helps you notice when you’re getting lost in infinite scroll or doomscrolling. It measures how far down you scroll and shows a gentle reminder at a depth you choose, giving you a moment to pause and decide whether to keep going.
+By default, Surfaced shows a gentle reminder at the bottom of the page after you scroll 7 screens. You can change that number and keep scrolling when the reminder appears.
 
 Where it helps
 
@@ -70,7 +60,7 @@ Where it helps
 Make it your own
 
 - Choose how many screens to scroll before the first reminder
-- Get follow-up reminders at twice and three times that depth
+- Get follow-up reminders at 2× and 3× your chosen depth (14 and 21 screens by default)
 - Write your own first reminder and preview how it will look
 - Dismiss a reminder and still get the next one if you scroll deeper
 - Turn Surfaced off on selected sites or set a different reminder depth for each
@@ -78,15 +68,15 @@ Make it your own
 - Pause reminders and toolbar badges across all tabs until Chrome restarts
 - Back up your settings to a local file and restore them when needed
 
-Surfaced shows your current depth on its toolbar icon once you pass your chosen threshold. It follows your browser’s light or dark appearance preference and alerts you to page-access problems separately from issues with saved settings.
+Once you reach your threshold, the toolbar badge shows how many full screens you’ve scrolled. It stays empty below one full screen. Surfaced follows your browser’s light or dark appearance preference and alerts you to page-access problems separately from issues with saved settings.
 
 Works in Chrome on desktop.
 
 A moment to notice
 
-Endless feeds make it easy to lose track of how far you’ve scrolled. Surfaced gives you a quiet cue to notice that moment and choose what comes next. It leaves you free to browse, without blocking pages, setting timers, or making you feel guilty.
+With infinite scroll, one story can lead straight into the next. If you find yourself doomscrolling through the news, a reminder marks the depth you chose and leaves the next step up to you.
 
-Depth is measured in screens: one screen is the height of the visible page area. Scrolling down adds to your depth; scrolling up reduces it. This helps Surfaced keep track as a feed loads more content.
+One screen is the height of the visible page area. Scrolling down adds to your depth and scrolling up reduces it. This helps Surfaced keep track as a feed loads more content.
 
 Private by design
 
@@ -96,11 +86,7 @@ Available in English, Polish, and French.
 
 ### Detailed Description: Polish
 
-Złap oddech.
-
-Zaglądasz na stronę tylko na chwilę. Kilka minut później jesteś 20 ekranów niżej.
-
-Surfaced pomaga zauważyć, kiedy wciąga Cię nieskończone przewijanie. Mierzy, jak daleko przewijasz stronę, i pokazuje dyskretne przypomnienie po wybranej przez Ciebie liczbie ekranów. To chwila, by się zatrzymać i zdecydować, czy chcesz przeglądać dalej.
+Surfaced wyświetla dyskretne przypomnienie u dołu strony, domyślnie po przewinięciu 7 ekranów. Możesz ustawić inną liczbę ekranów i przewijać dalej, nawet gdy przypomnienie jest widoczne.
 
 Gdzie się przydaje
 
@@ -112,7 +98,7 @@ Gdzie się przydaje
 Dopasuj Surfaced do siebie
 
 - Wybierz, po ilu ekranach pojawi się pierwsze przypomnienie
-- Otrzymuj kolejne przypomnienia przy dwu- i trzykrotności wybranego progu
+- Kolejne przypomnienia pojawią się przy dwukrotności i trzykrotności wybranego progu (domyślnie po 14 i 21 ekranach)
 - Napisz własną treść pierwszego przypomnienia i sprawdź, jak będzie wyglądać
 - Zamknij przypomnienie — kolejne nadal się pojawi, jeśli przewiniesz dalej
 - Wyłącz Surfaced na wybranych stronach lub ustaw dla każdej z nich osobny próg
@@ -120,15 +106,15 @@ Dopasuj Surfaced do siebie
 - Wstrzymaj przypomnienia i wskaźniki na ikonie dodatku we wszystkich kartach do ponownego uruchomienia Chrome
 - Zapisz kopię ustawień w pliku na swoim urządzeniu i przywróć ją, gdy będzie potrzebna
 
-Po przekroczeniu ustawionego progu Surfaced pokazuje liczbę przewiniętych ekranów na ikonie dodatku. Dostosowuje wygląd do preferencji jasnego lub ciemnego motywu w przeglądarce. Osobno informuje o problemach z dostępem do stron i z zapisanymi ustawieniami.
+Po osiągnięciu progu na ikonie dodatku widać liczbę pełnych ekranów. Licznik pojawia się najwcześniej po przewinięciu jednego ekranu. Surfaced dostosowuje wygląd do preferencji jasnego lub ciemnego motywu w przeglądarce. Osobno informuje o problemach z dostępem do stron i z zapisanymi ustawieniami.
 
 Działa w Chrome na komputerze.
 
 Chwila na refleksję
 
-Gdy kolejne treści nie mają końca, łatwo przeoczyć, ile ekranów jest już za Tobą. Surfaced dyskretnie o tym przypomina i zostawia Ci decyzję, co dalej. Możesz swobodnie przeglądać strony — bez blokad, narzuconych limitów czasu i wzbudzania poczucia winy.
+Przy nieskończonym przewijaniu jedna wiadomość szybko ustępuje miejsca kolejnej. Gdy przeglądanie aktualności zamienia się w doomscrolling, przypomnienie daje Ci punkt odniesienia. Ty decydujesz, co dalej.
 
-Głębokość przewijania jest mierzona w ekranach: jeden ekran to wysokość widocznego obszaru strony. Przewijanie w dół zwiększa wynik, a w górę go zmniejsza. Dzięki temu Surfaced może mierzyć głębokość także wtedy, gdy strona wczytuje kolejne treści.
+Jeden ekran to wysokość widocznego obszaru strony. Przewijanie w dół zwiększa wynik, a w górę go zmniejsza. Dzięki temu Surfaced może mierzyć głębokość także wtedy, gdy strona wczytuje kolejne treści.
 
 Z myślą o prywatności
 
@@ -138,11 +124,7 @@ Dostępny po polsku, angielsku i francusku.
 
 ### Detailed Description: French
 
-Remontez prendre l’air.
-
-Vous ouvrez une page pour y jeter un coup d’œil. Quelques minutes plus tard, vous voilà 20 écrans plus bas.
-
-Surfaced vous aide à remarquer quand vous vous laissez emporter par le défilement infini. L’extension mesure la distance parcourue et affiche un rappel discret au bout du nombre d’écrans que vous avez choisi. Un instant pour faire une pause et décider si vous souhaitez continuer.
+Par défaut, Surfaced affiche un rappel discret en bas de la page après 7 écrans de défilement. Vous pouvez choisir un autre nombre d’écrans et continuer à faire défiler la page même quand le rappel est visible.
 
 Quand Surfaced est utile
 
@@ -154,23 +136,23 @@ Quand Surfaced est utile
 Adaptez Surfaced à vos habitudes
 
 - Choisissez le nombre d’écrans à parcourir avant le premier rappel
-- Recevez les rappels suivants à deux puis trois fois cette profondeur
+- Les rappels suivants apparaissent au double et au triple du seuil choisi (14 et 21 écrans par défaut)
 - Personnalisez le texte du premier rappel et prévisualisez son apparence
-- Fermez un rappel : le suivant pourra toujours apparaître si vous continuez à descendre
+- Vous pouvez fermer un rappel et recevoir le suivant si vous continuez à descendre
 - Désactivez Surfaced sur certains sites ou définissez un seuil différent pour chacun
 - Gérez tous vos paramètres par site au même endroit
 - Mettez les rappels et les indicateurs sur l’icône en pause dans tous les onglets jusqu’au redémarrage de Chrome
 - Sauvegardez vos paramètres dans un fichier sur votre appareil et restaurez-les au besoin
 
-Une fois le seuil choisi dépassé, Surfaced affiche votre profondeur de défilement sur son icône dans la barre d’outils. L’extension suit votre préférence d’affichage clair ou sombre dans le navigateur. Elle signale séparément les problèmes d’accès aux pages et ceux liés aux paramètres enregistrés.
+Une fois le seuil atteint, l’icône de Surfaced indique le nombre d’écrans entiers parcourus, à partir du premier. L’extension suit votre préférence d’affichage clair ou sombre dans le navigateur. Elle signale séparément les problèmes d’accès aux pages et ceux liés aux paramètres enregistrés.
 
 Fonctionne dans Chrome sur ordinateur.
 
 Un instant pour prendre du recul
 
-Quand le contenu défile sans fin, il est facile de perdre de vue le chemin parcouru. Surfaced vous donne un repère discret et vous laisse décider de la suite. Vous restez libre de naviguer, sans blocage des pages, sans limite de temps imposée et sans culpabilisation.
+Avec le défilement infini, les nouvelles se succèdent sans interruption. Quand la lecture de l’actualité tourne au doomscrolling, le rappel vous donne un repère. À vous de décider de la suite.
 
-La profondeur se mesure en écrans : un écran correspond à la hauteur de la partie visible de la page. Descendre augmente la profondeur, remonter la réduit. Surfaced peut ainsi suivre votre progression même lorsque le fil charge de nouveaux contenus.
+Un écran correspond à la hauteur de la partie visible de la page. Descendre augmente la profondeur, remonter la réduit. Surfaced peut ainsi suivre votre progression même lorsque le fil charge de nouveaux contenus.
 
 Le respect de votre vie privée
 
@@ -180,20 +162,16 @@ Disponible en français, anglais et polonais.
 
 ## Graphic Assets
 
-Current screenshots already match the required `1280x800` screenshot size:
+Choose the matching directory for each listing. Use `screenshots/` for English, `screenshots/pl/` for Polish and `screenshots/fr/` for French. All three contain the same four desktop images at 1280 × 800, in this order.
 
-- `screenshots/amo-s1-desktop-reminder-context.png`
-- `screenshots/amo-s2-reminder-depths.png`
-- `screenshots/amo-s3-desktop-site-settings.png`
-- `screenshots/amo-s4-desktop-custom-preview.png`
+1. `amo-s1-desktop-reminder-context.png`
+2. `amo-s2-reminder-depths.png`
+3. `amo-s3-desktop-site-settings.png`
+4. `amo-s4-desktop-custom-preview.png`
 
-Do not upload `screenshots/amo-s5-android-popup.png` here: it shows the Android popup, which the Chrome package does not include.
+S5 shows Firefox for Android and belongs only in the AMO gallery.
 
-Chrome Web Store assets:
-
-- Store icon: `128x128` px; use `shared/icons/icon-128.png`
-- Small promo tile: `440x280` px; use `screenshots/chrome-small-promo-tile.png`
-- Marquee promo tile: `1400x560` px PNG or JPEG, optional
+Use `shared/icons/icon-128.png` for the store icon and `chrome-small-promo-tile.png` from the matching directory for the 440 × 280 tile. A 1400 × 560 marquee tile is optional.
 
 ## URLs
 
@@ -221,13 +199,13 @@ https://github.com/piotrkacala/Surfaced/blob/main/PRIVACY.md
 
 ### Single Purpose Description
 
-Surfaced provides local scroll-depth reminders that help users notice when they have gone deep into endless scrolling.
+Surfaced shows a local reminder after the user scrolls a chosen number of screens.
 
 ### Permission Justifications
 
 #### `storage`
 
-Surfaced uses persistent extension storage to save the reminder threshold, custom reminder text, global enabled state, per-site disable settings, and per-site threshold overrides locally. It also uses session storage for the optional pause-until-restart state. Surfaced does not use sync storage.
+Surfaced uses persistent extension storage to save the reminder threshold, custom reminder text, global enabled state, per-site disable settings, and per-site threshold overrides locally. It also uses session storage for the optional pause-until-restart state and the count of completed imports. Surfaced does not use sync storage.
 
 #### Host permission: `<all_urls>`
 
@@ -258,7 +236,7 @@ No user data is collected.
 Suggested explanation if a text field is shown:
 
 ```text
-Surfaced stores persistent settings and the temporary session pause locally in browser extension storage. Local JSON import/export files are not uploaded. Surfaced does not transmit user data off-device or use analytics, advertising, accounts, remote APIs, sync storage, or backend services.
+Surfaced stores persistent settings, the temporary session pause and the session’s import count locally in browser extension storage. Local JSON import/export files are not uploaded. Surfaced does not transmit user data off-device or use analytics, advertising, accounts, remote APIs, sync storage, or backend services.
 ```
 
 ### Limited Use Certification

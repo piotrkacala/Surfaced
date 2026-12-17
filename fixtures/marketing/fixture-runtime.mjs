@@ -76,7 +76,7 @@ function createElement(tag, className, textContent) {
   return element;
 }
 
-function renderCopyOverlay(root) {
+function renderCopyOverlay(root, hero) {
   const hasCopy = state.stageTitle || state.stageSubtitle;
   const panel = createElement("aside", "capture-copy");
   if (!hasCopy) {
@@ -87,6 +87,13 @@ function renderCopyOverlay(root) {
   const title = createElement("h1", "capture-copy__title", state.stageTitle);
   const subtitle = createElement("p", "capture-copy__subtitle", state.stageSubtitle);
 
+  if (hero) {
+    const mark = new Image();
+    mark.src = "../../shared/icons/icon.svg";
+    mark.alt = "";
+    eyebrow.prepend(mark);
+    if (state.stageAccent) title.append(" ", createElement("strong", "", state.stageAccent));
+  }
   panel.append(eyebrow, title, subtitle);
   root.appendChild(panel);
 }
@@ -121,6 +128,21 @@ function renderArticle(root) {
   root.appendChild(shell);
 }
 
+// Place the one visible article at the target depth. Changes to the generic
+// feed or line wrapping in another language cannot move it out of the frame.
+function renderHeroFeed(root) {
+  const shell = createElement("main", "feed-shell");
+  shell.style.setProperty("--scroll-screens", state.scrollScreens);
+  const card = createElement("article", "feed-card");
+  card.append(
+    createElement("div", "feed-card__meta", state.feedMeta),
+    createElement("h2", "feed-card__title", state.feedTitle),
+    createElement("p", "feed-card__copy", state.feedCopy),
+  );
+  shell.appendChild(card);
+  root.appendChild(shell);
+}
+
 function renderFeed(root) {
   const shell = createElement("main", "feed-shell");
   shell.append(
@@ -139,7 +161,7 @@ function renderFeed(root) {
       createElement(
         "p",
         "feed-card__copy",
-        "This fixture keeps the layout stable and readable so reminder captures remain repeatable across redesigns, browser updates, and future marketing refreshes."
+        state.feedCopy || "This fixture keeps the layout stable and readable so reminder captures remain repeatable across redesigns, browser updates, and future marketing refreshes."
       ),
     );
     grid.appendChild(card);
@@ -204,16 +226,41 @@ async function runSurfacedDemo() {
     ? state.threshold * (0.9 + (2.6 * state.progress))
     : getScrollTargetScreens();
 
-  await scrollByScreens(targetScreens);
-  await waitForNotification();
+  // scrollScreens=0 loads the content script without a demo scroll, so a
+  // test can scroll deliberately once the state it needs is in place.
+  if (targetScreens > 0) {
+    await scrollByScreens(targetScreens);
+    await waitForNotification();
+  }
 }
 
 async function init() {
   const root = document.getElementById("fixture-root");
   root.classList.toggle("fixture-page--soft", state.softPage);
-  renderCopyOverlay(root);
+  const social = state.scene === "github-social-preview";
+  const demo = state.motion === "keep-scrolling";
+  const hero = state.scene === "desktop-reminder-context" || social || demo;
+  renderCopyOverlay(root, hero);
 
-  if (state.fixture === "feed") {
+  if (hero) {
+    document.documentElement.lang = state.language;
+    root.classList.add("fixture-page--hero");
+    root.classList.toggle("fixture-page--social", social);
+    if (demo) {
+      root.classList.add("fixture-page--demo");
+      renderFeed(root);
+      const pointer = new Image();
+      pointer.src = "./pointer.svg";
+      pointer.alt = "";
+      pointer.id = "demo-pointer";
+      pointer.hidden = true;
+      document.body.append(pointer);
+      await pointer.decode();
+    } else {
+      renderHeroFeed(root);
+    }
+    await root.querySelector(".capture-copy__eyebrow img").decode();
+  } else if (state.fixture === "feed") {
     renderFeed(root);
   } else {
     renderArticle(root);

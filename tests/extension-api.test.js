@@ -96,3 +96,21 @@ test("Chromium adapter exposes promise-based tabs create/getCurrent/remove", asy
     { method: "remove", details: 6 },
   ]);
 });
+
+test("Chromium adapter passes runtime ports through for popup threshold drafts", () => {
+  const { api: chrome } = createChromeApi();
+  const port = { name: "surfaced-threshold-draft" };
+  chrome.runtime.connect = function connect(details) {
+    assert.equal(this, chrome.runtime);
+    return { ...port, details };
+  };
+  chrome.runtime.onConnect = { addListener() {} };
+  const context = vm.createContext({ chrome, console });
+  vm.runInContext(source, context);
+
+  assert.deepEqual(
+    context.browser.runtime.connect({ name: "surfaced-threshold-draft" }),
+    { name: "surfaced-threshold-draft", details: { name: "surfaced-threshold-draft" } }
+  );
+  assert.equal(context.browser.runtime.onConnect, chrome.runtime.onConnect);
+});

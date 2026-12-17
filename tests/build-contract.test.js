@@ -9,7 +9,7 @@ const { spawnSync } = require("node:child_process");
 const { test } = require("node:test");
 
 const repoRoot = path.resolve(__dirname, "..");
-const VERSION = "1.4.1";
+const VERSION = "1.5.0";
 const EXTENSION_NAMES = Object.freeze({
   en: "Surfaced – Infinite Scroll Reminder",
   pl: "Surfaced – Przypomnienia przy przewijaniu",

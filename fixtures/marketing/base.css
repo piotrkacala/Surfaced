@@ -251,3 +251,146 @@ body {
   font-size: 19px;
   line-height: 1.65;
 }
+
+/* S1, Variant C. The large waterline is part of the caption only. */
+.fixture-page--hero {
+  background: #d3e9ee;
+}
+
+.fixture-page--hero .feed-shell {
+  padding-top: calc(var(--scroll-screens) * 100vh + 244.5px);
+  filter: blur(2.3px) opacity(0.39);
+}
+
+.fixture-page--hero .feed-card {
+  padding-top: 21px;
+  gap: 10px;
+}
+
+.fixture-page--hero .feed-card__title {
+  font-size: 21px;
+}
+
+.fixture-page--hero .feed-card__copy {
+  font-size: 17px;
+}
+
+.fixture-page--hero .capture-copy {
+  box-sizing: border-box;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: none;
+  height: 194px;
+  padding: 28px 14px 0;
+  background: #f9fdfd;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: center;
+}
+
+.fixture-page--hero .capture-copy::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 39px;
+  background: url(waterline.svg) center/100% 100% no-repeat;
+}
+
+.fixture-page--hero .capture-copy__eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #13293a;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  margin-bottom: 15px;
+}
+
+.fixture-page--hero .capture-copy__eyebrow img {
+  width: 20px;
+  height: 20px;
+}
+
+.fixture-page--hero .capture-copy__title {
+  white-space: nowrap;
+  font-size: 43px;
+  line-height: 1.15;
+  letter-spacing: -0.046em;
+  margin-bottom: 12px;
+}
+
+.fixture-page--hero:lang(pl) .capture-copy__title {
+  font-size: 39px;
+}
+
+.fixture-page--hero .capture-copy__title strong {
+  color: #087c91;
+  font-weight: inherit;
+}
+
+.fixture-page--hero .capture-copy__subtitle {
+  font-size: 18px;
+  color: #365466;
+  letter-spacing: -0.012em;
+  line-height: 1.37;
+  white-space: pre-line;
+  text-wrap: balance;
+}
+
+/* GitHub's 2:1 crop gives the brand the largest line. */
+.fixture-page--social .capture-copy {
+  height: 153px;
+  padding-top: 16px;
+}
+
+.fixture-page--social .capture-copy__eyebrow {
+  font-size: 46px;
+  line-height: 1.1;
+  gap: 13px;
+  margin-bottom: 13px;
+}
+
+.fixture-page--social .capture-copy__eyebrow img {
+  width: 50px;
+  height: 50px;
+}
+
+.fixture-page--social .capture-copy__title {
+  color: #087c91;
+  font-size: 28px;
+  margin-bottom: 5px;
+}
+
+.fixture-page--social .feed-shell {
+  padding-top: calc(var(--scroll-screens) * 100vh + 196px);
+}
+
+/* Only the caption is fixed in the scrolling demo. */
+.fixture-page--demo .feed-shell {
+  padding-top: 108px;
+}
+
+.fixture-page--demo .capture-copy {
+  height: 168px;
+  padding-top: 22px;
+}
+
+.fixture-page--demo .capture-copy__title {
+  font-variant-numeric: tabular-nums;
+}
+
+#demo-pointer {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  transform-origin: top left;
+  filter: drop-shadow(0 1px 2px #13293a55);
+}
+
+#demo-pointer.pressed {
+  transform: scale(0.8);
+}

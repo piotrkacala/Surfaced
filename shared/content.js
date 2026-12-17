@@ -10,7 +10,11 @@
   const DEFAULT_TEXT = browser.i18n.getMessage("defaultNotificationText");
   const DEFAULT_SETTINGS = createDefaults(DEFAULT_TEXT);
   const DEFAULT_THRESHOLD_SCREENS = DEFAULT_SETTINGS[KEYS.threshold];
-  const { MESSAGE_TYPES: SESSION_MESSAGE_TYPES } = SurfacedSessionPause;
+  const {
+    MESSAGE_TYPES: SESSION_MESSAGE_TYPES,
+    createSessionStateReader,
+    parseSessionState,
+  } = SurfacedSessionPause;
   const { createTrailingThrottle } = SurfacedScrollTracker;
   const THROTTLE_MS = 100;
   const SETTINGS_SETTLE_MS = 500;
@@ -28,15 +32,31 @@
   let settingsStateKnown = false;
   let settingsStateRevision = 0;
   let settingsSettleTimer = null;
-  // Unknown session state is fail-closed until the background answers. A
-  // transient read failure then falls back to an unpaused, usable content script.
-  let sessionPaused = true;
+  // Set while a page that is not tracking waits for a settings read: the one a
+  // restore starts, or the one after a storage change. Tracking resumes only
+  // with the newest settings (ADR-008). A tracking page applies a change after
+  // the settle window as before.
+  let settingsRefreshPending = false;
+  // Only a background reply or broadcast verifies the session state. While it
+  // is unverified (at startup, while a restored page revalidates it, or after
+  // failed reads), reminders and positive badges stay off. That is not a pause:
+  // nothing is stored, and the next verified state decides (ADR-008).
   let sessionStateKnown = false;
-  let sessionStateRevision = 0;
-  // Background resume count of the last known session state, or null if unknown.
+  // The last verified state, kept while a restored page revalidates it.
+  let sessionPaused = false;
+  // Background resume count of the last verified state, or null if unknown.
   let sessionResumeCount = null;
+  // How tracking takes up the scroll position when it next resumes:
+  // "fresh" starts a new cycle there (at startup, and after a pause, a missed
+  // pause and resume, or a failed read); "resync" keeps the cycle of a restored
+  // page and charges nothing for movement in the wait; null while it tracks.
+  // Either way the baseline is the position at the moment tracking resumes.
+  let pendingBaseline = "fresh";
   let lastScrollTarget = document.documentElement;
   let throttledScroll = null;
+  // A restored reminder stays in place, hidden, until tracking may resume.
+  let notificationSuppressed = false;
+  let notificationParts = null;
 
   // Depth Zones
   const ZONES = [
@@ -75,8 +95,14 @@
     siteOverrides = storedSettings[KEYS.siteOverrides];
   }
 
+  // Tracking needs the persisted settings, the settings refresh of a restored
+  // page, and a verified active session. Site enablement is checked apart.
+  function trackingAllowed() {
+    return settingsStateKnown && !settingsRefreshPending && sessionStateKnown && !sessionPaused;
+  }
+
   function sendBadgeValue(value) {
-    const normalizedValue = !sessionPaused && value >= 1 ? Math.floor(value) : 0;
+    const normalizedValue = trackingAllowed() && value >= 1 ? Math.floor(value) : 0;
     if (normalizedValue === lastSentBadgeValue) {
       return;
     }
@@ -137,6 +163,7 @@
 
       applyStoredSettings(result, { replace: true });
       settingsStateKnown = true;
+      settingsRefreshPending = false;
       evaluateActiveState();
     }).catch((error) => {
       if (requestRevision !== settingsStateRevision) {
@@ -148,6 +175,14 @@
       // startup state must fail closed.
       if (!settingsStateKnown) {
         resetScrollTracking();
+        return;
+      }
+      // A restored page then resumes with that snapshot once its session is
+      // verified, as a page that was never cached would; the next storage
+      // change reloads it.
+      if (settingsRefreshPending) {
+        settingsRefreshPending = false;
+        evaluateActiveState();
       }
     });
   }
@@ -167,9 +202,16 @@
       return;
     }
 
-    // The popup persists every keystroke. Reload only after changes settle so
-    // a partially typed threshold such as "1" on the way to "12" cannot flash
-    // reminders and badges in every open tab.
+    // A page that is not tracking, such as a restored page still waiting for
+    // its session, must not resume with the settings this change replaces.
+    if (!trackingAllowed()) {
+      settingsRefreshPending = true;
+    }
+
+    // Threshold drafts never reach storage (ADR-007), so every change here is
+    // committed. Reloading once a burst settles, such as rapid stepper clicks
+    // or leaving a field and then toggling a switch, keeps a page from briefly
+    // applying an in-between combination of committed changes.
     clearTimeout(settingsSettleTimer);
     settingsSettleTimer = setTimeout(() => {
       settingsSettleTimer = null;
@@ -180,8 +222,12 @@
   // ── Listen for updates from popup ─────────────────────────────────────────
   browser.runtime.onMessage.addListener((message) => {
     if (message.type === SESSION_MESSAGE_TYPES.changed) {
-      sessionStateRevision += 1;
-      applySessionPaused(message.paused, "session-broadcast", message.resumeCount);
+      const state = parseSessionState(message);
+      if (state) {
+        // A broadcast is authoritative: it ends any pending read or retry.
+        sessionReader.cancel();
+        applySessionPaused(state.paused, state.resumeCount);
+      }
       return;
     }
 
@@ -204,7 +250,8 @@
       }
 
       applyStoredSettings(nextSettings);
-      if (!settingsStateKnown) {
+      // The revision change drops a pending read, so a restore needs a new one.
+      if (!settingsStateKnown || settingsRefreshPending) {
         loadStoredSettings();
         return;
       }
@@ -212,33 +259,36 @@
     }
   });
 
-  function loadSessionState(reason = "session-startup") {
-    const requestRevision = sessionStateRevision;
+  // Reads are retried a few times, never on scroll and never as polling; an
+  // attempt with no answer within its timeout counts as failed. After the last
+  // retry the page stays quiet until a broadcast, a restore from the
+  // back/forward cache, or the page becoming visible again.
+  const sessionReader = createSessionStateReader({
+    request: () => browser.runtime.sendMessage({ type: SESSION_MESSAGE_TYPES.get }),
+    onState: (state) => applySessionPaused(state.paused, state.resumeCount),
+    onFailure: (error, { attempt, final }) => {
+      suspendUnverifiedSession();
+      if (final) {
+        console.warn(`Surfaced could not read the session pause state after ${attempt} attempts`, error);
+      }
+    },
+  });
 
-    return browser.runtime.sendMessage({ type: SESSION_MESSAGE_TYPES.get })
-      .then((response) => {
-        if (requestRevision !== sessionStateRevision) {
-          return;
-        }
+  // A failed read leaves the page without a verified state. A reminder kept
+  // from before, such as a restored page's, may belong to a session that has
+  // since been paused, so it goes, and the next active state starts afresh.
+  function suspendUnverifiedSession() {
+    sessionStateKnown = false;
+    endCycle();
+  }
 
-        if (!response?.ok) {
-          throw new Error(response?.error || "SESSION_STATE_UNAVAILABLE");
-        }
-
-        applySessionPaused(response.paused, reason, response.resumeCount);
-      })
-      .catch((error) => {
-        if (requestRevision !== sessionStateRevision) {
-          return;
-        }
-
-        console.warn("Failed to load Surfaced session pause state", error);
-        // A failed refresh keeps the last known state; only an unknown startup
-        // state falls back to an unpaused, usable content script.
-        if (!sessionStateKnown) {
-          applySessionPaused(false, "session-read-failed");
-        }
-      });
+  // Ends the current cycle now. Its reminder and badge go at once; the fresh
+  // cycle starts when tracking resumes, wherever the page is then.
+  function endCycle() {
+    pendingBaseline = "fresh";
+    throttledScroll?.cancel();
+    removeNotification();
+    sendBadgeValue(0);
   }
 
   let isEnabledOnSite = true;
@@ -250,11 +300,76 @@
     const siteThreshold = myHostname ? getSiteThresholdOverride(myHostname) : null;
     threshold = isEnabledOnSite && siteThreshold !== null ? siteThreshold : globalThreshold;
 
-    if (settingsStateKnown && isEnabledOnSite && sessionStateKnown && !sessionPaused) {
-      applyTrackerResult(scrollTracker.setThreshold(threshold));
-      handleScroll(null);
-    } else {
+    if (!settingsStateKnown) {
       resetScrollTracking();
+      return;
+    }
+
+    if (!sessionStateKnown) {
+      // Tracking is already off. The verified session state evaluates again,
+      // so a restored page that turns out unchanged keeps its cycle.
+      return;
+    }
+
+    if (sessionPaused) {
+      resetScrollTracking();
+      return;
+    }
+
+    if (settingsRefreshPending) {
+      // A restored page waits for its refreshed settings before it applies
+      // the enabled state, threshold or reminder it had before.
+      return;
+    }
+
+    if (!isEnabledOnSite) {
+      resetScrollTracking();
+      return;
+    }
+
+    if (pendingBaseline !== null) {
+      resumeTracking();
+      return;
+    }
+
+    applyTrackerResult(scrollTracker.setThreshold(threshold));
+    handleScroll(null);
+  }
+
+  // The one point where tracking resumes after it stopped, reached once the
+  // session is verified and active, the newest settings are read, and the
+  // page is enabled. The tracker takes the final threshold and then the
+  // current position, and only the resulting state is published, so nothing
+  // computed from an old threshold or position reaches the badge or the page.
+  function resumeTracking() {
+    const mode = pendingBaseline;
+    pendingBaseline = null;
+    throttledScroll?.cancel();
+    const context = currentScrollContext();
+
+    if (mode === "fresh") {
+      if (context) {
+        scrollTracker.rebase(context, "tracking-resumed");
+      } else {
+        scrollTracker.reset("tracking-resumed");
+      }
+    }
+
+    // A restored cycle meets the final threshold where it stood before the
+    // page was cached, then the movement made since (tracker.resync()).
+    let state = scrollTracker.setThreshold(threshold);
+    if (mode === "resync" && context) {
+      state = scrollTracker.resync(context);
+    }
+
+    sendBadgeValue(state.badgeValue);
+    if (!state.notificationVisible) {
+      removeNotification();
+    } else if (notificationParts?.zoneIndex === state.currentZoneIndex) {
+      revealNotification();
+    } else {
+      removeNotification();
+      createNotification(state.currentZoneIndex);
     }
   }
 
@@ -327,11 +442,24 @@
       onDismiss: () => dismissNotification(zoneIdx),
     });
 
+    // Empty unless the reminder is suppressed. Like the print rule, an
+    // !important rule in the closed shadow tree outranks the host's inline
+    // style and any page rule.
+    const suppression = document.createElement("style");
+
     shadow.appendChild(style);
+    shadow.appendChild(suppression);
     shadow.appendChild(card);
     document.body.appendChild(shadowHost);
 
     notificationVisible = true;
+    notificationSuppressed = false;
+    notificationParts = {
+      card,
+      suppression,
+      liveRegion: card.querySelector("[aria-live]"),
+      zoneIndex: zoneIdx,
+    };
   }
 
   // ── Remove notification ───────────────────────────────────────────────────
@@ -341,6 +469,43 @@
       shadowHost = null;
     }
     notificationVisible = false;
+    notificationSuppressed = false;
+    notificationParts = null;
+  }
+
+  // Hides a reminder kept from before a restore while the page verifies its
+  // state: not rendered, not reachable by pointer or focus, and silent. The
+  // element stays, so an unchanged state shows it again without replaying its
+  // entrance animation.
+  function suppressNotification() {
+    if (!notificationParts || notificationSuppressed) {
+      return;
+    }
+
+    const { card, suppression, liveRegion } = notificationParts;
+    notificationSuppressed = true;
+    notificationParts.liveValue = liveRegion?.getAttribute("aria-live");
+    suppression.textContent = ":host { visibility: hidden !important; }";
+    card.inert = true;
+    liveRegion?.setAttribute("aria-live", "off");
+  }
+
+  function revealNotification() {
+    if (!notificationParts || !notificationSuppressed) {
+      return;
+    }
+
+    const { card, suppression, liveRegion, liveValue } = notificationParts;
+    notificationSuppressed = false;
+    suppression.textContent = "";
+    card.inert = false;
+    // The live region comes back only after the browser has exposed the
+    // reminder again, two frames later, so it is not announced a second time.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (notificationParts?.liveRegion === liveRegion && !notificationSuppressed) {
+        liveRegion?.setAttribute("aria-live", liveValue);
+      }
+    }));
   }
 
   function dismissNotification(zoneIdx) {
@@ -350,7 +515,7 @@
 
   // ── Scroll logic ──────────────────────────────────────────────────────────
   function applyTrackerResult(result) {
-    if (!settingsStateKnown || !sessionStateKnown || sessionPaused) {
+    if (!trackingAllowed()) {
       removeNotification();
       sendBadgeValue(0);
       return;
@@ -405,60 +570,53 @@
     return null;
   }
 
-  function rebaseAtCurrentPosition(reason) {
+  // The current position of the last active target, or of the document. A
+  // later switch to another target establishes its own baseline as usual.
+  function currentScrollContext() {
     const context = resolveScrollContext(null, lastScrollTarget)
       || resolveScrollContext();
 
     if (!context) {
-      scrollTracker.reset(reason);
-    } else {
-      lastScrollTarget = context.target;
-      scrollTracker.rebase({
-        ...context,
-        viewportHeight: window.innerHeight,
-      }, reason);
+      return null;
     }
 
-    removeNotification();
-    sendBadgeValue(0);
+    lastScrollTarget = context.target;
+    return { ...context, viewportHeight: window.innerHeight };
   }
 
-  function applySessionPaused(nextPaused, reason, resumeCount = null) {
-    const wasKnown = sessionStateKnown;
-    const wasPaused = sessionPaused;
-    const nextResumeCount = Number.isSafeInteger(resumeCount) && resumeCount >= 0
-      ? resumeCount
-      : null;
+  // Applies a verified state from a read or a broadcast. The resume count has
+  // already been parsed: a safe non-negative integer, or null if unknown.
+  function applySessionPaused(nextPaused, resumeCount = null) {
     // Each real resume increments the count. A change this page did not see as
     // a paused-to-active transition means a complete pause and resume happened
     // while messages could not reach it, e.g. in the back/forward cache.
-    const missedResume = nextResumeCount !== null
+    const missedResume = resumeCount !== null
       && sessionResumeCount !== null
-      && nextResumeCount !== sessionResumeCount;
+      && resumeCount !== sessionResumeCount;
     sessionStateKnown = true;
     sessionPaused = nextPaused === true;
-    if (nextResumeCount !== null) {
-      sessionResumeCount = nextResumeCount;
+    if (resumeCount !== null) {
+      sessionResumeCount = resumeCount;
     }
     throttledScroll?.cancel();
 
-    if (sessionPaused) {
-      removeNotification();
-      sendBadgeValue(0);
-      return;
+    // A pause, or a pause and resume this page missed, ends the cycle. The
+    // fresh one starts when tracking resumes, which may still wait for
+    // settings. A restored page whose last verified state was active and
+    // unchanged keeps its cycle.
+    if (sessionPaused || missedResume) {
+      endCycle();
     }
 
-    if (!wasKnown || wasPaused || missedResume) {
-      // Resume starts from the current position of the last active target. A
-      // later switch to another target establishes its own baseline as usual.
-      rebaseAtCurrentPosition(reason || "session-resume");
+    if (sessionPaused) {
+      return;
     }
 
     evaluateActiveState();
   }
 
   function handleScroll(event) {
-    if (!settingsStateKnown || !isEnabledOnSite || !sessionStateKnown || sessionPaused) {
+    if (!trackingAllowed() || !isEnabledOnSite) {
       return;
     }
 
@@ -481,7 +639,7 @@
     // at its current position without counting movement from the pause window.
     lastScrollTarget = context.target;
 
-    if (!settingsStateKnown || !sessionStateKnown || sessionPaused) {
+    if (!trackingAllowed()) {
       throttledScroll.cancel();
       return;
     }
@@ -507,11 +665,29 @@
     clearTimeout(settingsSettleTimer);
     settingsSettleTimer = null;
     settingsStateRevision += 1;
-    sessionStateRevision += 1;
-    // Settle the session first, so a skipped pause cycle is rebased before the
-    // settings reload republishes the badge.
-    loadSessionState("session-restore").then(() => loadStoredSettings());
+    // Session and settings from before the page was cached may both be
+    // stale. Tracking resumes only once the session is verified and the
+    // settings are read again; that also republishes the badge. Until then the
+    // cycle is kept, scrolling adds nothing, and a reminder stays hidden.
+    sessionStateKnown = false;
+    settingsRefreshPending = true;
+    if (pendingBaseline === null) {
+      pendingBaseline = "resync";
+    }
+    throttledScroll.cancel();
+    suppressNotification();
+    sessionReader.start("session-restore");
+    loadStoredSettings();
   });
 
-  loadSessionState();
+  // Once the retries are used up, a page that becomes visible again, such as
+  // a tab switched back to, starts another bounded series of reads instead of
+  // waiting for a broadcast. A page with a verified state sends nothing.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !sessionStateKnown && !sessionReader.pending) {
+      sessionReader.start("session-visible");
+    }
+  });
+
+  sessionReader.start("session-startup");
 })();

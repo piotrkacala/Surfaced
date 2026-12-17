@@ -81,9 +81,23 @@ copy's settings. Use a separate profile.
 - With a screen reader, pause from the quiet action after the current-site
   settings and confirm the paused banner is announced with focus on
   **Resume now**; resume and confirm focus returns to the pause action.
-- Enter `5.5` and `5.25` one character at a time in the global, current-site,
-  and site-manager threshold fields. Confirm incomplete drafts stay untouched,
-  exact values persist, and `0.5` stepper changes do not round them.
+- With an operating-system high contrast theme that forces colors, such as a
+  Windows contrast theme, confirm that every popup switch, including those in
+  the saved site list, shows its outline and its on or off position without
+  hovering, and that keyboard focus on a switch is visible. Browser emulation
+  in the automated smoke does not replace this check.
+- With the real keyboard, enter `5.5` and `5.25` one character at a time in
+  the global, current-site, and site-manager threshold fields. Confirm nothing
+  is saved before Enter, leaving the field, a stepper, closing the popup, or
+  the site manager's Save; exact values persist; and `0.5` stepper changes do
+  not round them.
+- In the real action popup, type `12` into the current-site threshold field
+  and, without Enter, click Manage site settings once: the list opens on that
+  first click and `12` is saved.
+- With the browser in Polish or French, confirm the threshold fields show
+  `5,5` like the reminder levels below them and accept both `5,5` and `5.5`,
+  and that a screen reader announces a threshold field as a spin button with
+  its value.
 - From the real action popup, click import and confirm that a new persistent
   extension tab opens before invoking the native system file picker. Validate a
   Unicode export, malformed input, cancellation, preview focus, write retry, and
@@ -95,10 +109,21 @@ copy's settings. Use a separate profile.
   theme, record which one the import tab follows and whether the popup matches.
   After choosing a file with the mouse, note whether the preview title shows its
   focus ring.
-- After a simulated failed popup write, replace settings from the import page,
-  then retry in the original context and confirm the imported snapshot remains
-  authoritative. Verify an oversized export reports its specific error without
-  downloading a file.
+- On the import page, check the file name and the export date in the browser's
+  language, and that the comparison matches the popup's current values. Open
+  the site changes with the keyboard and check a site that loses its custom
+  threshold while staying disabled. With the preview open, change the threshold
+  in the popup: the preview stays as it was. Replace settings must then replace
+  nothing, show the new comparison and offer Review changes before another
+  confirmation; change a setting again and confirm the next Replace settings is
+  refused the same way. Reload or stop the extension right after confirming
+  once, and record whether the page reports success, not applied, or Check
+  again; it must never report an invalid backup.
+- After a simulated failed popup write, choose a backup on the import page: it
+  must show no comparison and no Replace settings, and ask you to retry the
+  edit in the popup. Retry in the popup, then Try again on the import page: the
+  comparison includes the saved edit. Verify an oversized export reports its
+  specific error without downloading a file.
 - On normal HTTP(S) pages verify window and element scrolling, all three reminder
   levels, `×`, badge, Home/back-to-top, End, an anchor or programmatic jump,
   virtual-list behavior, and SPA navigation.
@@ -127,10 +152,26 @@ copy's settings. Use a separate profile.
   resuming elsewhere and going Back again, it must start a fresh cycle. Repeat
   with both pause and resume made on the other page: the restored page must also
   drop its reminder and badge and start a fresh cycle. Without pausing, a
-  restored page must show its badge again.
-- Type `12` one character at a time into the global threshold while another tab
-  is scrolled a few screens deep. That tab must not flash a reminder or badge for
-  the intermediate `1`.
+  restored page must show its badge and the same reminder again, without
+  replaying its entrance; with a screen reader running, the restored reminder
+  must not be announced a second time.
+- At threshold `7`, scroll another tab four screens deep. Type `12` into the
+  global threshold, then into the current-site threshold, pausing about one and
+  then two seconds after the `1`. That tab must not show a reminder or badge for
+  the intermediate `1`. Commit once with Enter, once by clicking another popup
+  control, and once by closing the popup right after the last digit; reopen the
+  popup each time and confirm `12` persisted. Then commit `2` and confirm the
+  reminder and badge appear.
+- Close the popup right after typing a fractional value, and again right after
+  emptying the field: the fractional value persists, and the emptied field keeps
+  the saved value. With a draft, press Escape: the draft is discarded. Record
+  whether the popup stays open.
+- On a site with a custom threshold, keep the popup open in a tab and import a
+  backup that changes the global threshold and removes that site's custom
+  value. The popup must show the imported values, with the custom value off.
+  Change the reminder text, then Tab through the threshold fields: the import
+  must stay intact. Repeat with a backup that replaces the custom value, and
+  with an unsaved site-manager edit open during the import.
 
 ## 5. Chrome desktop
 
@@ -138,6 +179,9 @@ Load the exact unpacked Chrome artifact in a fresh profile.
 
 - Repeat the core popup, persistence, scrolling, reminder, badge, site-manager,
   import/export, and session-pause checks.
+- Repeat the slow threshold typing and popup-close checks from the Firefox
+  section in the real toolbar popup, including closing it by clicking the page.
+- Repeat the high contrast switch check from the Firefox section.
 - Confirm that import opens the shared persistent import page in a new tab, uses
   the native file picker, and leaves the popup free to close normally.
 - In the real Site access controls test no access or On click, a single-site
@@ -171,6 +215,10 @@ Android/Fenix version on a physical device.
 
 - Confirm routing to the Android popup, portrait/landscape layout, real widths
   around 320, 360, and 386 CSS pixels, no overflow, and appropriate touch targets.
+- On a site whose hostname has a long label without hyphens, confirm the site
+  heading wraps, the current-site switch stays clear of its label, and the
+  status message, site manager editor, and removal confirmation wrap on screen.
+  With TalkBack, the switch announces its label and the hostname.
 - Test the complete popup with touch and, when available, TalkBack and a hardware
   keyboard: labels, focus order, switches, manager, confirmations, retry states,
   session pause, import/export, and permission health.
@@ -184,10 +232,37 @@ Android/Fenix version on a physical device.
   equivalent, large jumps, SPA/virtual-list behavior, and reduced motion.
 - Test multiple tabs, app/browser restart, and extension lifecycle: persistent
   local settings remain, while the session pause returns to active behavior.
+- Repeat the slow threshold typing check with the on-screen keyboard. Commit
+  with the keyboard's Enter or Done key, by tapping another control, and by
+  leaving the popup with Back; reopen it and confirm the value. Tapping `−` or
+  `+` while typing must save only the stepped value. Confirm a threshold field
+  opens a decimal keypad and that its separator key works.
 - Repeat the popup, reminder, import/export, errors, and TalkBack labels with
   the browser UI language set to French.
 
-## 8. Release completion
+## 8. Targeted checks after threshold field or popup layout changes
+
+Run these when a release changes threshold fields, their fitting, the popup
+layout or the site manager. Pasting a long value is enough unless a step says
+to type it.
+
+- In the real Firefox and Chrome action popups, type
+  `12.345678901234567890123456789` into the current-site threshold field and,
+  without Enter, click Manage site settings once: the list opens on that click
+  and the field shows `12.345678901234567`. Repeat on the global field, and on
+  a saved site's own Edit button with the list open.
+- Shift+ArrowUp in a threshold field selects text and saves nothing.
+- Paste `0.004`, `123.75`, `1e+21`, `0.333333333333` and a 60-digit decimal
+  into the global, current-site and site-manager fields at 320 CSS pixels in
+  English, Polish and French: no digit is cut off, the popup does not scroll
+  sideways, and a value that does not fit is written out in full below its
+  field.
+- On the physical phone from section 7, confirm `0.333333333333` is readable
+  without focusing the field. After typing `1,` and about 60 zeros into the
+  current-site field with the on-screen keyboard, one tap on Manage site
+  settings must open the list.
+
+## 9. Release completion
 
 - Enter the result, environment, and evidence for every manual gate below.
 - Rebuild from the exact intended commit after the last code change and record

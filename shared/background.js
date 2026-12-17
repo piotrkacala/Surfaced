@@ -1,5 +1,6 @@
 // ── Background Script ───────────────────────────────────────────────────────
-// Owns serialized settings writes, session pause state, and toolbar badges.
+// Owns serialized settings writes, popup threshold drafts, session pause state,
+// and toolbar badges.
 
 if (typeof browser === "undefined" && typeof importScripts === "function") {
     importScripts("extension-api.js");
@@ -14,9 +15,22 @@ if (!globalThis.SurfacedSessionPause && typeof importScripts === "function") {
 }
 
 const settingsStore = SurfacedSettings.createSettingsStore(browser.storage.local, {
-    defaultText: browser.i18n.getMessage("defaultNotificationText")
+    defaultText: browser.i18n.getMessage("defaultNotificationText"),
+    // The import generation must survive a service worker restart (ADR-007).
+    generationArea: browser.storage.session
 });
-const handleSettingsMessage = SurfacedSettings.createSettingsMessageHandler(settingsStore);
+const thresholdDrafts = SurfacedSettings.createThresholdDraftCoordinator(settingsStore);
+const handleSettingsMessage = SurfacedSettings.createSettingsMessageHandler(settingsStore, {
+    thresholdDrafts,
+    onReplaced(settings, generation) {
+        // Open popups drop threshold edits begun before the import and show it.
+        browser.runtime.sendMessage({
+            type: SurfacedSettings.SETTINGS_REPLACED_MESSAGE,
+            settings,
+            generation
+        }).catch(() => { });
+    }
+});
 const sessionPauseController = SurfacedSessionPause.createSessionPauseController({
     storageArea: browser.storage.session,
     tabsApi: browser.tabs,
@@ -32,6 +46,14 @@ function setBadgeValue(tabId, value) {
         browser.action.setBadgeBackgroundColor({ color: "#5fcfe1", tabId }).catch(() => { })
     ]);
 }
+
+// A popup keeps this port open while it has an uncommitted threshold. Its
+// disconnect, including the popup closing, commits the last valid draft.
+browser.runtime.onConnect.addListener((port) => {
+    if (port.name === SurfacedSettings.THRESHOLD_DRAFT_PORT) {
+        thresholdDrafts.connect(port);
+    }
+});
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const settingsResponse = handleSettingsMessage(message);

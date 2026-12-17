@@ -244,6 +244,222 @@ test("export serialization never creates a file that the importer rejects for si
   );
 });
 
+// ── Exports near the size limit (ADR-010) ──────────────────────────────────
+// Every fixture below is measured as real UTF-8 bytes of the text the exporter
+// produces, and every accepted text is read back through parseSettingsImport
+// without a byteLength hint.
+const FIXED_EXPORT = Object.freeze({ exportedAt: new Date("2026-12-15T00:00:00.000Z"), defaultText: DEFAULT_TEXT });
+const utf8Bytes = (text) => Buffer.byteLength(text, "utf8");
+const indentedForm = (envelope) => `${JSON.stringify(envelope, null, 2)}\n`;
+const compactForm = (envelope) => JSON.stringify(envelope);
+
+function exportForms(settings) {
+  const envelope = createSettingsExport(settings, FIXED_EXPORT);
+  return { envelope, indented: indentedForm(envelope), compact: compactForm(envelope) };
+}
+
+// Pads the reminder text with ASCII until the chosen form of the export is
+// exactly `target` bytes. Each ASCII letter adds one byte to both forms.
+function settingsSizedTo(settings, form, target) {
+  const missing = target - utf8Bytes(exportForms(settings)[form]);
+  assert.ok(missing >= 0, `the base fixture is already larger than ${target} bytes`);
+  const padded = { ...settings, [KEYS.text]: `${settings[KEYS.text]}${"a".repeat(missing)}` };
+  assert.equal(utf8Bytes(exportForms(padded)[form]), target);
+  return padded;
+}
+
+// A large site list: 13,000 disabled sites take 210,151 bytes as compact
+// JSON and 301,207 bytes indented.
+const LARGE_SITE_LIST = Object.freeze({
+  [KEYS.text]: "Jedno zdanie",
+  [KEYS.disabledDomains]: Array.from({ length: 13000 }, (_, index) => `h${index}.example`),
+});
+
+// All five settings away from their defaults, with enough site rules that the
+// indented form no longer fits. Hostnames are in their stored, sorted order.
+const LARGE_COMPLETE_SETTINGS = Object.freeze({
+  [KEYS.threshold]: 0.75,
+  [KEYS.text]: "Wynurz się 🌊 — zażółć gęślą jaźń — こんにちは",
+  [KEYS.enabled]: false,
+  [KEYS.disabledDomains]: Array.from({ length: 7000 }, (_, index) => `quiet-${index}.example`).sort(),
+  [KEYS.siteOverrides]: Object.fromEntries(Array.from({ length: 2300 }, (_, index) => [`deep-${index}.example`, 1.5 + index])),
+});
+
+test("an ordinary export stays the same indented file, byte for byte", () => {
+  const originalStringify = JSON.stringify;
+  const calls = [];
+  JSON.stringify = (...args) => {
+    calls.push(args.length);
+    return originalStringify(...args);
+  };
+  let serialized;
+  try {
+    serialized = serializeSettingsExport(COMPLETE_SETTINGS, FIXED_EXPORT);
+  } finally {
+    JSON.stringify = originalStringify;
+  }
+
+  assert.equal(serialized.text, [
+    "{",
+    '  "format": "surfaced-settings",',
+    '  "formatVersion": 1,',
+    '  "exportedAt": "2026-12-15T00:00:00.000Z",',
+    '  "settings": {',
+    '    "scrollNotifierThreshold": 20.125,',
+    '    "scrollNotifierText": "Take a breath before the next page.",',
+    '    "scrollNotifierEnabled": false,',
+    '    "scrollNotifierDisabledDomains": [',
+    '      "news.example",',
+    '      "social.example"',
+    "    ],",
+    '    "scrollNotifierSiteOverrides": {',
+    '      "long.example": 100,',
+    '      "quiet.example": 5.5',
+    "    }",
+    "  }",
+    "}",
+    "",
+  ].join("\n"));
+  assert.equal(serialized.text, indentedForm(serialized.envelope));
+  assert.deepEqual(Object.keys(serialized), ["envelope", "text"], "the return contract is unchanged");
+  assert.deepEqual(calls, [3], "an export that fits indented is serialized once, never compact");
+});
+
+test("indented JSON exactly at the limit is kept, with its final newline", () => {
+  const settings = settingsSizedTo(COMPLETE_SETTINGS, "indented", SETTINGS_IMPORT_MAX_BYTES);
+  const serialized = serializeSettingsExport(settings, FIXED_EXPORT);
+
+  assert.equal(utf8Bytes(serialized.text), SETTINGS_IMPORT_MAX_BYTES);
+  assert.equal(serialized.text, indentedForm(serialized.envelope));
+  assert.ok(serialized.text.endsWith("}\n"));
+  assert.deepEqual(parseSettingsImport(serialized.text), serialized.envelope);
+});
+
+test("indented JSON one byte over the limit falls back to compact JSON of the same envelope", () => {
+  const settings = settingsSizedTo(COMPLETE_SETTINGS, "indented", SETTINGS_IMPORT_MAX_BYTES + 1);
+  const serialized = serializeSettingsExport(settings, FIXED_EXPORT);
+
+  assert.equal(serialized.text, compactForm(serialized.envelope));
+  assert.ok(!serialized.text.endsWith("\n"), "compact JSON has no final newline");
+  assert.ok(!serialized.text.includes("\n  "), "compact JSON has no indentation");
+  assert.ok(utf8Bytes(serialized.text) < SETTINGS_IMPORT_MAX_BYTES);
+  assert.deepEqual(parseSettingsImport(serialized.text), serialized.envelope);
+});
+
+test("compact JSON is accepted one byte below and exactly at the limit, and refused one byte over", () => {
+  for (const [offset, accepted] of [[-1, true], [0, true], [1, false]]) {
+    const target = SETTINGS_IMPORT_MAX_BYTES + offset;
+    const settings = settingsSizedTo(LARGE_SITE_LIST, "compact", target);
+    assert.ok(utf8Bytes(exportForms(settings).indented) > SETTINGS_IMPORT_MAX_BYTES, "the indented form does not fit");
+
+    if (!accepted) {
+      assert.throws(
+        () => serializeSettingsExport(settings, FIXED_EXPORT),
+        (error) => error?.code === "EXPORT_FILE_TOO_LARGE",
+        `${target} bytes of compact JSON are refused`
+      );
+      continue;
+    }
+    const serialized = serializeSettingsExport(settings, FIXED_EXPORT);
+    assert.equal(utf8Bytes(serialized.text), target);
+    assert.equal(serialized.text, compactForm(serialized.envelope));
+    assert.deepEqual(parseSettingsImport(serialized.text), serialized.envelope, `${target} bytes import again`);
+  }
+});
+
+test("export size counts UTF-8 bytes of emoji and non-ASCII text, not UTF-16 code units", () => {
+  // Each 🌊 is two UTF-16 code units and four bytes; each Ż is one unit and two
+  // bytes. The text alone has about 70,000 more bytes than code units.
+  const multibyte = {
+    [KEYS.disabledDomains]: Array.from({ length: 6000 }, (_, index) => `h${index}.example`),
+    [KEYS.text]: `Ż🌊 ${"🌊".repeat(20000)}${"Żółw ".repeat(5000)}koniec`,
+    [KEYS.siteOverrides]: { "xn--w-uga1v8h.example": 8.5, "bücher.example": 2 },
+  };
+  const exact = settingsSizedTo(multibyte, "compact", SETTINGS_IMPORT_MAX_BYTES);
+  assert.ok(utf8Bytes(exportForms(exact).indented) > SETTINGS_IMPORT_MAX_BYTES, "the indented form does not fit");
+  const atLimit = serializeSettingsExport(exact, FIXED_EXPORT);
+  assert.equal(utf8Bytes(atLimit.text), SETTINGS_IMPORT_MAX_BYTES);
+  assert.ok(atLimit.text.length < SETTINGS_IMPORT_MAX_BYTES - 50000, "string length is far below the byte count");
+  const parsed = parseSettingsImport(atLimit.text);
+  assert.equal(parsed.settings[KEYS.text], exact[KEYS.text]);
+  assert.deepEqual(parsed.settings[KEYS.siteOverrides], { "xn--bcher-kva.example": 2, "xn--w-uga1v8h.example": 8.5 });
+
+  // One more two-byte letter: the string grows by one unit and the file by two
+  // bytes, which is over the limit although the string is still short.
+  const over = { ...exact, [KEYS.text]: `${exact[KEYS.text]}Ż` };
+  const overText = compactForm(exportForms(over).envelope);
+  assert.equal(utf8Bytes(overText), SETTINGS_IMPORT_MAX_BYTES + 2);
+  assert.ok(overText.length < SETTINGS_IMPORT_MAX_BYTES);
+  assert.throws(() => serializeSettingsExport(over, FIXED_EXPORT), (error) => error?.code === "EXPORT_FILE_TOO_LARGE");
+
+  // An indented form whose string length fits but whose bytes do not must
+  // still fall back to compact JSON.
+  const shortIndented = settingsSizedTo({ ...COMPLETE_SETTINGS, [KEYS.text]: "🌊".repeat(60000) }, "indented", SETTINGS_IMPORT_MAX_BYTES + 1);
+  assert.ok(exportForms(shortIndented).indented.length < SETTINGS_IMPORT_MAX_BYTES);
+  const fallback = serializeSettingsExport(shortIndented, FIXED_EXPORT);
+  assert.equal(fallback.text, compactForm(fallback.envelope));
+});
+
+test("a 13,000-site backup exports as compact JSON and imports unchanged", () => {
+  const source = compactForm(createSettingsExport(LARGE_SITE_LIST, FIXED_EXPORT));
+  assert.equal(utf8Bytes(source), 210151);
+  const imported = parseSettingsImport(source);
+  assert.equal(utf8Bytes(indentedForm(imported)), 301207, "indented, the same backup would not fit");
+
+  const serialized = serializeSettingsExport(imported.settings, FIXED_EXPORT);
+  assert.equal(serialized.text, source, "the re-export is the compact file itself");
+  assert.deepEqual(parseSettingsImport(serialized.text).settings, imported.settings);
+});
+
+test("all five settings survive a compact export and import without loss", () => {
+  const forms = exportForms(LARGE_COMPLETE_SETTINGS);
+  assert.ok(utf8Bytes(forms.indented) > SETTINGS_IMPORT_MAX_BYTES);
+  const serialized = serializeSettingsExport(LARGE_COMPLETE_SETTINGS, FIXED_EXPORT);
+  assert.equal(serialized.text, forms.compact);
+
+  const imported = parseSettingsImport(serialized.text);
+  assert.deepEqual(imported, serialized.envelope);
+  assert.deepEqual(imported.settings, {
+    [KEYS.threshold]: 0.75,
+    [KEYS.text]: LARGE_COMPLETE_SETTINGS[KEYS.text],
+    [KEYS.enabled]: false,
+    [KEYS.disabledDomains]: LARGE_COMPLETE_SETTINGS[KEYS.disabledDomains],
+    [KEYS.siteOverrides]: LARGE_COMPLETE_SETTINGS[KEYS.siteOverrides],
+  });
+  // A second round trip writes the same file again.
+  assert.equal(serializeSettingsExport(imported.settings, FIXED_EXPORT).text, serialized.text);
+});
+
+test("one compact export uses the envelope and export date that it returns", () => {
+  const serialized = serializeSettingsExport(LARGE_SITE_LIST, { defaultText: DEFAULT_TEXT });
+  assert.equal(serialized.text, compactForm(serialized.envelope));
+  assert.equal(JSON.parse(serialized.text).exportedAt, serialized.envelope.exportedAt);
+});
+
+// An external backup that writes the threshold as 1e3: JSON.stringify
+// writes it back as 1000, one byte longer.
+function exponentBackup(inputBytes) {
+  const envelope = createSettingsExport({ [KEYS.threshold]: 1000, [KEYS.text]: "Ż🌊" }, FIXED_EXPORT);
+  envelope.settings[KEYS.text] += "a".repeat(inputBytes + 1 - utf8Bytes(compactForm(envelope)));
+  const source = compactForm(envelope).replace('"scrollNotifierThreshold":1000', '"scrollNotifierThreshold":1e3');
+  assert.equal(utf8Bytes(source), inputBytes);
+  return source;
+}
+
+test("a valid external backup within the limit can need one byte more to export again", () => {
+  const fits = parseSettingsImport(exponentBackup(SETTINGS_IMPORT_MAX_BYTES - 1));
+  const fitsAgain = serializeSettingsExport(fits.settings, FIXED_EXPORT);
+  assert.equal(utf8Bytes(fitsAgain.text), SETTINGS_IMPORT_MAX_BYTES, "262,143 bytes come back as exactly 262,144");
+
+  const imported = parseSettingsImport(exponentBackup(SETTINGS_IMPORT_MAX_BYTES));
+  assert.equal(imported.settings[KEYS.threshold], 1000, "the backup itself is valid and accepted");
+  assert.equal(utf8Bytes(compactForm(createSettingsExport(imported.settings, FIXED_EXPORT))), SETTINGS_IMPORT_MAX_BYTES + 1);
+  assert.throws(
+    () => serializeSettingsExport(imported.settings, FIXED_EXPORT),
+    (error) => error?.code === "EXPORT_FILE_TOO_LARGE"
+  );
+});
+
 test("confirmed import performs one complete background-owned write", async () => {
   const initial = createSettingsExport({
     ...COMPLETE_SETTINGS,
@@ -263,6 +479,64 @@ test("confirmed import performs one complete background-owned write", async () =
   assert.equal(storage.setCalls.length, 1);
   assert.deepEqual(storage.setCalls[0], imported.settings);
   assert.deepEqual(storage.data, imported.settings);
+});
+
+test("an import that names the compared settings is refused when they changed, without writing", async () => {
+  const initial = createSettingsExport({ ...COMPLETE_SETTINGS, [KEYS.threshold]: 7 }, { defaultText: DEFAULT_TEXT }).settings;
+  const storage = createStorage(initial);
+  const store = createSettingsStore(storage, { defaultText: DEFAULT_TEXT });
+  const handle = createSettingsMessageHandler(store);
+  const compared = (await handle({ type: MESSAGE_TYPES.get })).settings;
+  const imported = createSettingsExport(COMPLETE_SETTINGS, { defaultText: DEFAULT_TEXT }).settings;
+
+  // A popup edit lands after the comparison was read and before the import.
+  const edit = handle({ type: MESSAGE_TYPES.update, patch: { [KEYS.threshold]: 9 } });
+  const refused = await handle({ type: MESSAGE_TYPES.replace, settings: imported, expected: compared });
+  await edit;
+
+  assert.equal(refused.ok, false);
+  assert.equal(refused.error, "SETTINGS_CHANGED");
+  assert.equal(refused.settings[KEYS.threshold], 9, "the refusal carries the settings as they are now");
+  assert.deepEqual(storage.setCalls, [{ ...initial, [KEYS.threshold]: 9 }], "only the popup edit was written");
+  assert.equal(store.generation, 0, "a refused import does not advance the generation");
+
+  // A malformed expectation never matches.
+  const malformed = await handle({ type: MESSAGE_TYPES.replace, settings: imported, expected: { [KEYS.threshold]: 9 } });
+  assert.equal(malformed.error, "SETTINGS_CHANGED");
+
+  const current = (await handle({ type: MESSAGE_TYPES.get })).settings;
+  const applied = await handle({ type: MESSAGE_TYPES.replace, settings: imported, expected: current });
+  assert.equal(applied.ok, true);
+  assert.deepEqual(storage.data, imported);
+  assert.equal(storage.setCalls.length, 2);
+
+  // Without `expected`, replace keeps its unconditional behavior.
+  const unconditional = await handle({ type: MESSAGE_TYPES.replace, settings: initial });
+  assert.equal(unconditional.ok, true);
+  assert.deepEqual(storage.data, initial);
+});
+
+test("settingsEqual compares all five settings and treats incomplete snapshots as different", () => {
+  const { settingsEqual } = require("../shared/settings.js");
+  const base = createSettingsExport(COMPLETE_SETTINGS, { defaultText: DEFAULT_TEXT }).settings;
+  assert.equal(settingsEqual(base, clone(base)), true);
+  assert.equal(settingsEqual(base, { ...base, [KEYS.text]: `  ${base[KEYS.text]}  ` }), true, "text is compared trimmed, as stored");
+  assert.equal(settingsEqual(base, { ...base, [KEYS.disabledDomains]: [...base[KEYS.disabledDomains]].reverse() }), true);
+  for (const [key, value] of [
+    [KEYS.threshold, 20.5],
+    [KEYS.text, "Other"],
+    [KEYS.enabled, true],
+    [KEYS.disabledDomains, ["news.example"]],
+    [KEYS.siteOverrides, { ...base[KEYS.siteOverrides], "long.example": 99 }],
+  ]) {
+    assert.equal(settingsEqual(base, { ...base, [key]: value }), false, key);
+  }
+  const renamed = { ...base[KEYS.siteOverrides] };
+  delete renamed["long.example"];
+  renamed["other.example"] = 100;
+  assert.equal(settingsEqual(base, { ...base, [KEYS.siteOverrides]: renamed }), false, "same count, different hosts");
+  assert.equal(settingsEqual(base, null), false);
+  assert.equal(settingsEqual(base, { ...base, [KEYS.enabled]: undefined }), false);
 });
 
 test("failed import write rolls the background store back and leaves session pause untouched", async () => {
@@ -294,6 +568,14 @@ test("failed import write rolls the background store back and leaves session pau
   assert.deepEqual(storage.data, initial);
   assert.deepEqual(store.getState(), initial);
   assert.deepEqual(failed.settings, initial);
+
+  // Reopening the popup after rollback should show the stored settings.
+  // The failed import belongs to the import page. No popup edit is pending.
+  const reopened = await handle({ type: MESSAGE_TYPES.get });
+  assert.equal(reopened.ok, true, reopened.error);
+  assert.deepEqual(reopened.settings, initial);
+  assert.equal(storage.setCalls.length, 1);
+
   assert.equal((await sessionController.getState()).paused, true);
   assert.deepEqual(sessionStorage.setCalls, []);
 });
